@@ -292,6 +292,15 @@ Spec: `docs/superpowers/specs/2026-11-10-visibility-report-design.md`. It's a po
 - **Arc:** each audience's numbered dot is plotted by score along its band (`scoreDotRadius`, `lib/visibility/arc-geometry.ts`): inner edge = 0, outer edge = 100.
 - **Future:** GSC/GA4, scheduled runs, Site Owner view.
 
+### Site data (measurement Phase B)
+Per-client Search Console / GA4 / Bing access and the pre-launch baseline, on the Measurement setup page (`components/content/SiteDataPanel.tsx`).
+- **Access:** a Revaltus service account (`GOOGLE_SA_EMAIL` / `GOOGLE_SA_PRIVATE_KEY`, JWT signed with `node:crypto` in `lib/site-data/google-auth.ts`) that the client adds as a GSC Restricted user + GA4 Viewer; one Revaltus Bing Webmaster account (`BING_WEBMASTER_API_KEY`). No OAuth, no client tokens.
+- **Cross-client boundary:** one service account reads EVERY client's properties, so matching uses only the client's admin-controlled `website_url` domain (`matchableApexes`), and an operator-typed GSC property / GA4 id is honoured only when it is on that domain. Never match on `live_site_url` (managers can set it).
+- **The Bing key travels in the query string:** `lib/site-data/bing.ts` rebuilds every error without the URL. Never log a Bing request URL.
+- **Tables (mig 089):** `site_data_connections` (per-source status + what the last check matched; baseline run state with an atomic CAS claim, attempts cap 3, swept by `sweep-stuck-jobs` after 15 min) and `site_analytics_snapshots` (one immutable `baseline` per session+source; Phase C adds `weekly`).
+- **Never estimate:** every section is pulled separately; a failure goes to `unavailable` with its reason. The GSC Gen-AI report and Bing AI citations are not in either API (checked 2026-11-30) and are recorded as such.
+- **Routes:** `/api/sessions/[id]/site-data` (GET summary), `/check` (discovery; fills only EMPTY Measurement-setup fields), `/baseline` (claim + `after()` worker). Gate: `requireOnboardingSessionAccess`. The browser gets headline summaries (`lib/site-data/summary.ts`), never raw snapshots.
+
 ### Blog Categories
 Spec: `docs/superpowers/specs/2026-11-23-blog-categories-design.md`. Per-site blog taxonomy kept in the client repo; rendered by template 2026.09.15 and synced to WordPress by plugin 1.5.0.
 - **Contract:** `content/categories.json` = `{ version: 1, categories: [{ id, name, slug, description? }] }`. Ids are permanent `c-xxxxxx` (rename changes name/slug, never the id). Posts carry frontmatter `categories: [ids]`, max 3 (`MAX_POST_CATEGORIES`). All parsing/serialising goes through `lib/content/blog-categories.ts`; repo I/O through `blog-categories-repo.ts`.
@@ -413,6 +422,7 @@ types/              # database.ts (generated), session-schema.ts, gap-item.ts
 4. Before every commit, run:
    - `grep -r "SUPABASE_SERVICE_ROLE_KEY" ./app` (expect zero matches)
    - `grep -r "GITHUB_APP_PRIVATE_KEY" ./app` (expect zero matches)
+   - `grep -rE "GOOGLE_SA_PRIVATE_KEY|BING_WEBMASTER_API_KEY" ./app` (expect zero matches — read them only in `lib/site-data/`)
    - `grep -rn "console\.log" ./app ./lib --include="*.ts" --include="*.tsx" --exclude="*.test.ts" --exclude="*.test.tsx"` (expect zero matches outside `scripts/`; test fixtures may carry the literal string as data)
 5. Test against the Korbey Lague MBP fixture for any changes to the parser or agent logic
 6. Use the Supabase SQL Editor to verify DB state after any session-modifying operation

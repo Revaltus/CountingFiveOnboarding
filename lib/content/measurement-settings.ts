@@ -182,3 +182,32 @@ export async function pushMeasurementToRepo(args: {
     authorEmail: actor.email ?? 'admin@revaltus.com',
   })
 }
+
+// Discovery (lib/site-data/check.ts) found the GSC property / GA4 property id:
+// record them, but never overwrite what an operator typed. DB-only fields, so
+// nothing is pushed to the repo.
+export async function fillEmptyMeasurementFields(
+  sessionId: string,
+  fills: { gscProperty?: string; ga4PropertyId?: string }
+): Promise<void> {
+  const current = await loadMeasurement(sessionId)
+  const next: MeasurementSettings = { ...current.settings }
+  let changed = false
+  if (fills.gscProperty && !next.gscProperty) {
+    next.gscProperty = fills.gscProperty
+    changed = true
+  }
+  if (fills.ga4PropertyId && !next.ga4PropertyId) {
+    next.ga4PropertyId = fills.ga4PropertyId
+    changed = true
+  }
+  if (!changed) return
+  if (!next.indexNowKey) next.indexNowKey = newIndexNowKey()
+  const { error } = await createServerClient()
+    .from('site_measurement_settings')
+    .upsert(
+      { session_id: sessionId, settings: asJson(next), updated_at: new Date().toISOString() },
+      { onConflict: 'session_id' }
+    )
+  if (error) throw new Error(error.message)
+}
