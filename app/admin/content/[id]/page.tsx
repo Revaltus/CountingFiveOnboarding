@@ -246,6 +246,21 @@ export default async function ContentWorkflowPage({
         </Link>
       </div>
 
+      <div className="mb-8 flex items-center justify-between border border-border-default bg-surface-card shadow-subtle rounded-xl p-4">
+        <div>
+          <h2 className="text-sm font-heading font-semibold text-brand-navy">Measurement setup</h2>
+          <p className="text-xs font-body text-text-muted mt-0.5">
+            GA4, Search Console, Bing, social profiles, Sendible and post short links for this client.
+          </p>
+        </div>
+        <Link
+          href={`/admin/content/${session.id}/measurement`}
+          className="border border-brand-cyan text-brand-cyan font-heading font-semibold text-xs px-3.5 py-1.5 rounded-pill transition-colors hover:bg-brand-cyan/10"
+        >
+          Set up measurement
+        </Link>
+      </div>
+
       <GithubRepoConnector
         contentJobId={contentJobId}
         initialRepo={contentJob?.github_repo ?? null}

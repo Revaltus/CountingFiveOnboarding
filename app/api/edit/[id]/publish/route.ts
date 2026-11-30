@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { internalError } from '@/lib/api/errors'
 import { resolveEditContext } from '../_helpers'
 import { canPublish } from '@/lib/auth/access'
@@ -10,6 +10,9 @@ import {
   mergeDraftToMain,
   fastForwardDraftToMain,
 } from '@/lib/github/repo-files'
+import { createServerClient } from '@/lib/supabase/server'
+import { pingIndexNowForChanges, stampLastmodOnDraft } from '@/lib/content/lastmod-repo'
+import type { ChangedPath } from '@/lib/content/lastmod-manifest'
 
 export const runtime = 'nodejs'
 // Publishing makes 3–4 sequential GitHub round-trips (ensureDraftBranch →
@@ -84,7 +87,31 @@ export async function POST(
 
   try {
     await ensureDraftBranch(ctx.githubRepo)
+    // Record which pages/posts this publish changes (content/lastmod.json →
+    // honest sitemap <lastmod>). Non-fatal: a failure only costs the dates.
+    let changes: ChangedPath[] = []
+    try {
+      changes = await stampLastmodOnDraft(ctx.githubRepo, new Date())
+    } catch (stampErr) {
+      console.error('[publish] lastmod stamp failed (non-fatal):', stampErr)
+    }
     const result = await mergeDraftToMain(ctx.githubRepo)
+    if (result.merged && changes.length > 0) {
+      const repo = ctx.githubRepo
+      after(async () => {
+        try {
+          const { data } = await createServerClient()
+            .from('sessions')
+            .select('live_site_url')
+            .eq('id', ctx.sessionId)
+            .maybeSingle()
+          const r = await pingIndexNowForChanges({ slug: repo, liveSiteUrl: data?.live_site_url ?? null, changes })
+          if (r.pinged > 0) console.warn(`[publish] IndexNow: ${r.pinged} URL(s) for ${repo}`)
+        } catch (pingErr) {
+          console.warn('[publish] IndexNow ping failed (non-fatal):', pingErr)
+        }
+      })
+    }
     if (result.merged) {
       // The publish (draft→main) already succeeded. Moving draft up to the new
       // main is housekeeping, and it is a NON-forced fast-forward: an edit that

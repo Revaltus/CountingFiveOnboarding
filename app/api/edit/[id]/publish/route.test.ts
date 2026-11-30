@@ -28,6 +28,30 @@ const h = vi.hoisted(() => ({
   mergeDraftToMain: vi.fn(),
   fastForwardDraftToMain: vi.fn(),
   ensureDraftBranch: vi.fn(),
+  stamp: vi.fn(),
+  ping: vi.fn(),
+  afterFns: [] as Array<() => Promise<void>>,
+  order: [] as string[],
+}))
+
+vi.mock('next/server', async (orig) => ({
+  ...(await orig<typeof import('next/server')>()),
+  after: (fn: () => Promise<void>) => {
+    h.afterFns.push(fn)
+  },
+}))
+vi.mock('@/lib/content/lastmod-repo', () => ({
+  stampLastmodOnDraft: (...a: unknown[]) => h.stamp(...a),
+  pingIndexNowForChanges: (...a: unknown[]) => h.ping(...a),
+}))
+vi.mock('@/lib/supabase/server', () => ({
+  createServerClient: () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: { live_site_url: 'https://firm.com' }, error: null }) }),
+      }),
+    }),
+  }),
 }))
 
 vi.mock('../_helpers', () => ({ resolveEditContext: vi.fn(async () => h.ctx) }))
@@ -60,7 +84,17 @@ beforeEach(() => {
   h.importStatus = { total: 0, pending: 0, drafting: 0, complete: 0, error: 0, retriableError: 0, errorSamples: [], terminal: true }
   h.canPublish = true
   h.imageCoverage = { ok: true, missing: [] }
-  h.mergeDraftToMain.mockReset().mockResolvedValue({ merged: true })
+  h.order = []
+  h.afterFns = []
+  h.mergeDraftToMain.mockReset().mockImplementation(async () => {
+    h.order.push('merge')
+    return { merged: true }
+  })
+  h.stamp.mockReset().mockImplementation(async () => {
+    h.order.push('stamp')
+    return [{ path: 'content/pages/about.md', status: 'modified' }]
+  })
+  h.ping.mockReset().mockResolvedValue({ pinged: 1 })
   h.fastForwardDraftToMain.mockReset()
   h.ensureDraftBranch.mockReset()
 })
@@ -99,5 +133,36 @@ describe('POST /api/edit/[id]/publish — included-library gate', () => {
     const res = await call()
     expect(res.status).toBe(403)
     expect(h.mergeDraftToMain).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/edit/[id]/publish — lastmod + IndexNow', () => {
+  it('stamps lastmod on the draft before merging, then pings IndexNow after the response', async () => {
+    const res = await call()
+    expect(res.status).toBe(200)
+    expect(h.order).toEqual(['stamp', 'merge'])
+    expect(h.stamp).toHaveBeenCalledWith('repo-1', expect.any(Date))
+    expect(h.ping).not.toHaveBeenCalled()
+    expect(h.afterFns).toHaveLength(1)
+    await h.afterFns[0]()
+    expect(h.ping).toHaveBeenCalledWith({
+      slug: 'repo-1',
+      liveSiteUrl: 'https://firm.com',
+      changes: [{ path: 'content/pages/about.md', status: 'modified' }],
+    })
+  })
+
+  it('still publishes when the stamp fails, and skips the ping', async () => {
+    h.stamp.mockRejectedValue(new Error('github down'))
+    const res = await call()
+    expect(res.status).toBe(200)
+    expect(h.mergeDraftToMain).toHaveBeenCalledOnce()
+    expect(h.afterFns).toHaveLength(0)
+  })
+
+  it('swallows a ping failure', async () => {
+    h.ping.mockRejectedValue(new Error('indexnow 500'))
+    await call()
+    await expect(h.afterFns[0]()).resolves.toBeUndefined()
   })
 })
