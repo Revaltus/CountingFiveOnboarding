@@ -8,7 +8,7 @@ import { GoogleApiError, SiteDataConfigError, serviceAccountEmail } from './goog
 import { listGscSites, matchGscProperty } from './gsc'
 import { listGa4Properties, matchGa4Property } from './ga4'
 import { BingApiError, bingCall, matchBingSite, type BingCallFn, type BingSite } from './bing'
-import { clientApexes } from './domains'
+import { matchableApexes } from './domains'
 import { ensureConnection, updateConnection } from './store'
 import type { ConnectionStatus } from './types'
 
@@ -20,12 +20,12 @@ export interface SessionSiteInfo {
 export async function loadSessionSiteInfo(sessionId: string): Promise<SessionSiteInfo> {
   const { data, error } = await createServerClient()
     .from('sessions')
-    .select('website_url, live_site_url, schema_data')
+    .select('website_url, schema_data')
     .eq('id', sessionId)
     .single()
   if (error || !data) throw new Error(error?.message ?? 'session not found')
   const firmName = (data.schema_data as SessionSchema | null)?.business?.name?.trim() || null
-  return { apexes: clientApexes([data.live_site_url, data.website_url]), firmName }
+  return { apexes: matchableApexes(data.website_url), firmName }
 }
 
 export interface SourceResult {

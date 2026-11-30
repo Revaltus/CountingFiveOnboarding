@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clientApexes } from './domains'
+import { clientApexes, matchableApexes } from './domains'
 import { matchGscProperty, queryAll, type GscRow } from './gsc'
 import { matchGa4Property } from './ga4'
 import { bingCall, matchBingSite, parseBingDate } from './bing'
@@ -12,6 +12,13 @@ afterEach(() => {
 describe('clientApexes', () => {
   it('collects apex hosts, skipping staging', () => {
     expect(clientApexes(['https://bbl-x.vercel.app', 'www.bblcpa.com', 'https://bblcpa.com/about', null])).toEqual(['bblcpa.com'])
+  })
+})
+
+describe('matchableApexes', () => {
+  it('matches only on the admin-controlled website_url domain', () => {
+    expect(matchableApexes('https://www.firm.com')).toEqual(['firm.com'])
+    expect(matchableApexes(null)).toEqual([])
   })
 })
 
@@ -29,6 +36,12 @@ describe('matchGscProperty', () => {
   it('honours a readable preferred property and ignores unverified ones', () => {
     expect(matchGscProperty(sites, ['firm.com'], 'http://www.firm.com/')).toBe('http://www.firm.com/')
     expect(matchGscProperty(sites, ['other.com'])).toBeNull()
+  })
+
+  it("never honours another client's property typed into this client's settings", () => {
+    const shared = [...sites, { siteUrl: 'sc-domain:rival.com', permissionLevel: 'siteRestrictedUser' }]
+    expect(matchGscProperty(shared, ['firm.com'], 'sc-domain:rival.com')).toBe('sc-domain:firm.com')
+    expect(matchGscProperty(shared, ['nope.com'], 'sc-domain:rival.com')).toBeNull()
   })
 })
 
@@ -50,9 +63,12 @@ describe('matchGa4Property', () => {
     { propertyId: '111', displayName: 'Old', streamHosts: ['www.firm.com'] },
     { propertyId: '222', displayName: 'Other', streamHosts: ['other.com'] },
   ]
-  it('matches by web stream host, preferred id wins', () => {
+  it('matches by web stream host; a preferred id must be on this client\'s domain', () => {
+    const both = [...props, { propertyId: '333', displayName: 'New site', streamHosts: ['firm.com'] }]
     expect(matchGa4Property(props, ['firm.com'])).toBe('111')
-    expect(matchGa4Property(props, ['firm.com'], '222')).toBe('222')
+    expect(matchGa4Property(both, ['firm.com'], '333')).toBe('333')
+    expect(matchGa4Property(props, ['firm.com'], '222')).toBe('111')
+    expect(matchGa4Property(props, ['nope.com'], '222')).toBeNull()
     expect(matchGa4Property(props, ['nope.com'], '999')).toBeNull()
   })
 })

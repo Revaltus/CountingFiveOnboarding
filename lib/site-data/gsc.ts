@@ -32,11 +32,15 @@ function rank(siteUrl: string): number {
 /**
  * The best property for the client: a domain property first (covers every
  * host and protocol), then https, then http. Unverified entries don't count.
- * `preferred` (the operator's own setting) wins when the SA can read it.
+ * `preferred` (the operator's own setting) wins only when it is one of THIS
+ * client's domains: the one service account can read every client's
+ * properties, so an unchecked id would let one client's page pull another's data.
  */
 export function matchGscProperty(sites: GscSite[], apexes: string[], preferred?: string): string | null {
   const usable = sites.filter((s) => s.permissionLevel !== 'siteUnverifiedUser')
-  if (preferred && usable.some((s) => s.siteUrl === preferred)) return preferred
+  if (preferred && apexes.includes(propertyApex(preferred) ?? '') && usable.some((s) => s.siteUrl === preferred)) {
+    return preferred
+  }
   for (const a of apexes) {
     const hits = usable.filter((s) => propertyApex(s.siteUrl) === a).sort((x, y) => rank(x.siteUrl) - rank(y.siteUrl))
     if (hits.length > 0) return hits[0].siteUrl

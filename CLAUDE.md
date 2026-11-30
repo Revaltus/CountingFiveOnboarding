@@ -295,6 +295,7 @@ Spec: `docs/superpowers/specs/2026-11-10-visibility-report-design.md`. It's a po
 ### Site data (measurement Phase B)
 Per-client Search Console / GA4 / Bing access and the pre-launch baseline, on the Measurement setup page (`components/content/SiteDataPanel.tsx`).
 - **Access:** a Revaltus service account (`GOOGLE_SA_EMAIL` / `GOOGLE_SA_PRIVATE_KEY`, JWT signed with `node:crypto` in `lib/site-data/google-auth.ts`) that the client adds as a GSC Restricted user + GA4 Viewer; one Revaltus Bing Webmaster account (`BING_WEBMASTER_API_KEY`). No OAuth, no client tokens.
+- **Cross-client boundary:** one service account reads EVERY client's properties, so matching uses only the client's admin-controlled `website_url` domain (`matchableApexes`), and an operator-typed GSC property / GA4 id is honoured only when it is on that domain. Never match on `live_site_url` (managers can set it).
 - **The Bing key travels in the query string:** `lib/site-data/bing.ts` rebuilds every error without the URL. Never log a Bing request URL.
 - **Tables (mig 089):** `site_data_connections` (per-source status + what the last check matched; baseline run state with an atomic CAS claim, attempts cap 3, swept by `sweep-stuck-jobs` after 15 min) and `site_analytics_snapshots` (one immutable `baseline` per session+source; Phase C adds `weekly`).
 - **Never estimate:** every section is pulled separately; a failure goes to `unavailable` with its reason. The GSC Gen-AI report and Bing AI citations are not in either API (checked 2026-11-30) and are recorded as such.

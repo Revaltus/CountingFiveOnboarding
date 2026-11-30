@@ -26,3 +26,14 @@ export function clientApexes(urls: Array<string | null | undefined>): string[] {
   }
   return out
 }
+
+/**
+ * The domains a client's data may be matched on. One service account reads
+ * every client's properties, so this is the cross-client boundary: only the
+ * client's own website_url domain counts. live_site_url is NOT used — managers
+ * can set it from the Visibility dialog, and a rebuilt site launches on the same
+ * domain anyway (an admin updates website_url for a real domain change).
+ */
+export function matchableApexes(websiteUrl: string | null | undefined): string[] {
+  return clientApexes([websiteUrl])
+}

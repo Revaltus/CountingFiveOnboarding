@@ -48,9 +48,14 @@ export async function listGa4Properties(): Promise<Ga4Property[]> {
   return out
 }
 
-/** `preferred` (Measurement setup's GA4 property id) wins when readable. */
+/**
+ * `preferred` (Measurement setup's GA4 property id) wins only when its web
+ * stream is on one of THIS client's domains (cross-client guard, see gsc.ts).
+ */
 export function matchGa4Property(props: Ga4Property[], apexes: string[], preferred?: string): string | null {
-  if (preferred && props.some((p) => p.propertyId === preferred)) return preferred
+  const own = (p: Ga4Property) => p.streamHosts.some((h) => apexes.includes(apex(h)))
+  const pref = preferred ? props.find((p) => p.propertyId === preferred) : undefined
+  if (pref && own(pref)) return pref.propertyId
   for (const a of apexes) {
     const hit = props.find((p) => p.streamHosts.some((h) => apex(h) === a))
     if (hit) return hit.propertyId
