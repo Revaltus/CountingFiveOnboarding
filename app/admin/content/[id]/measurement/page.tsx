@@ -4,6 +4,10 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getAccessibleSessionIds, getCurrentUser, hasOnboardingAccess } from '@/lib/auth/access'
 import { loadMeasurement, measurementRepoState } from '@/lib/content/measurement-settings'
 import MeasurementSetupEditor from '@/components/content/MeasurementSetupEditor'
+import SiteDataPanel, { type SiteDataResponse } from '@/components/content/SiteDataPanel'
+import { serviceAccountEmail } from '@/lib/site-data/google-auth'
+import { getConnection, loadBaselines } from '@/lib/site-data/store'
+import { summarizeBaseline } from '@/lib/site-data/summary'
 import type { SessionSchema } from '@/types/session-schema'
 
 function originOf(url: string | null | undefined): string | null {
@@ -39,7 +43,16 @@ export default async function MeasurementSetupPage({ params }: { params: Promise
   const measurement = await loadMeasurement(id)
   // Content-ready clients (phase 6 + repo) live in the editor, so go back there.
   const backToEditor = measurement.published
-  const repoState = await measurementRepoState(measurement)
+  const [repoState, connection, baselines] = await Promise.all([
+    measurementRepoState(measurement),
+    getConnection(id),
+    loadBaselines(id),
+  ])
+  const siteData: SiteDataResponse = {
+    serviceAccountEmail: serviceAccountEmail(),
+    connection,
+    baselines: baselines.map(summarizeBaseline),
+  }
   const firmName = (session.schema_data as SessionSchema | null)?.business?.name
 
   return (
@@ -57,6 +70,10 @@ export default async function MeasurementSetupPage({ params }: { params: Promise
             {firmName ?? session.website_url} · analytics, search consoles, social profiles and short links
           </p>
         </div>
+      </div>
+
+      <div className="mb-6">
+        <SiteDataPanel sessionId={id} initial={siteData} />
       </div>
 
       <MeasurementSetupEditor

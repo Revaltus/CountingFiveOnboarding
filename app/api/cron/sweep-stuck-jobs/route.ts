@@ -276,6 +276,19 @@ export async function GET(req: Request) {
     console.warn(`[sweep-stuck-jobs] visibility-reports reset to error=${visibilityReportsSwept}`)
   }
 
+  // site_data_connections baselines stuck in 'running' (after() worker died).
+  // 'error' lets the operator capture again from the Measurement page.
+  const { data: baselineStuck } = await supabase
+    .from('site_data_connections')
+    .update({ baseline_status: 'error', baseline_detail: 'Baseline timed out (swept by cron)', updated_at: new Date().toISOString() })
+    .eq('baseline_status', 'running')
+    .lt('baseline_started_at', cutoff)
+    .select('id')
+  const siteDataBaselinesSwept = baselineStuck?.length ?? 0
+  if (siteDataBaselinesSwept) {
+    console.warn(`[sweep-stuck-jobs] site-data baselines reset to error=${siteDataBaselinesSwept}`)
+  }
+
   // Prune rate-limiter events older than 24h (largest window is 1h; 24h keeps
   // the table tiny without racing any active window).
   await supabase
@@ -714,6 +727,6 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({ researchSwept, visibilityReportsSwept, pagesSwept, ideasSwept, socialsSwept, oneoffsSwept, auditsSwept, batchTargetsSwept, newPagesSwept, librarySelectionsSwept, articleImportsSwept, whoisRetried, generationResumed, outlinesResumed, batchesResumed, auditBatchesResumed, librarySelectionsResumed, articleImportsResumed,
+  return NextResponse.json({ researchSwept, visibilityReportsSwept, siteDataBaselinesSwept, pagesSwept, ideasSwept, socialsSwept, oneoffsSwept, auditsSwept, batchTargetsSwept, newPagesSwept, librarySelectionsSwept, articleImportsSwept, whoisRetried, generationResumed, outlinesResumed, batchesResumed, auditBatchesResumed, librarySelectionsResumed, articleImportsResumed,
     researchResumed, qaSwept, qaRetriggered, qaJobsFinalized, qaApprovedSkipped, qaQueuedTimedOut, designInputsSwept: designSwept.inputs, designRunsSwept: designSwept.runs, designConceptsSwept: designSwept.concepts, designRendersRemoved: designOrphans.renders, designAttachmentsRemoved: designOrphans.attachments, designRunRendersRemoved: designOrphans.runRenders, cutoff })
 }

@@ -1982,6 +1982,124 @@ export type Database = {
           },
         ]
       }
+      site_analytics_snapshots: {
+        Row: {
+          created_at: string
+          data: Json
+          id: string
+          kind: string
+          period_end: string
+          period_start: string
+          session_id: string
+          source: string
+          unavailable: Json
+        }
+        Insert: {
+          created_at?: string
+          data?: Json
+          id?: string
+          kind: string
+          period_end: string
+          period_start: string
+          session_id: string
+          source: string
+          unavailable?: Json
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: string
+          kind?: string
+          period_end?: string
+          period_start?: string
+          session_id?: string
+          source?: string
+          unavailable?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_analytics_snapshots_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_data_connections: {
+        Row: {
+          baseline_attempts: number
+          baseline_captured_at: string | null
+          baseline_detail: string | null
+          baseline_started_at: string | null
+          baseline_status: string
+          bing_detail: string | null
+          bing_site_url: string | null
+          bing_status: string
+          created_at: string
+          ga4_detail: string | null
+          ga4_property_id: string | null
+          ga4_status: string
+          gsc_detail: string | null
+          gsc_property: string | null
+          gsc_status: string
+          id: string
+          last_checked_at: string | null
+          session_id: string
+          updated_at: string
+        }
+        Insert: {
+          baseline_attempts?: number
+          baseline_captured_at?: string | null
+          baseline_detail?: string | null
+          baseline_started_at?: string | null
+          baseline_status?: string
+          bing_detail?: string | null
+          bing_site_url?: string | null
+          bing_status?: string
+          created_at?: string
+          ga4_detail?: string | null
+          ga4_property_id?: string | null
+          ga4_status?: string
+          gsc_detail?: string | null
+          gsc_property?: string | null
+          gsc_status?: string
+          id?: string
+          last_checked_at?: string | null
+          session_id: string
+          updated_at?: string
+        }
+        Update: {
+          baseline_attempts?: number
+          baseline_captured_at?: string | null
+          baseline_detail?: string | null
+          baseline_started_at?: string | null
+          baseline_status?: string
+          bing_detail?: string | null
+          bing_site_url?: string | null
+          bing_status?: string
+          created_at?: string
+          ga4_detail?: string | null
+          ga4_property_id?: string | null
+          ga4_status?: string
+          gsc_detail?: string | null
+          gsc_property?: string | null
+          gsc_status?: string
+          id?: string
+          last_checked_at?: string | null
+          session_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_data_connections_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_measurement_settings: {
         Row: {
           checklist: Json
