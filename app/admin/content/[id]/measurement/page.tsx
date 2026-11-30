@@ -37,6 +37,8 @@ export default async function MeasurementSetupPage({ params }: { params: Promise
   if (!session) notFound()
 
   const measurement = await loadMeasurement(id)
+  // Content-ready clients (phase 6 + repo) live in the editor, so go back there.
+  const backToEditor = measurement.published
   const repoState = await measurementRepoState(measurement)
   const firmName = (session.schema_data as SessionSchema | null)?.business?.name
 
@@ -44,10 +46,10 @@ export default async function MeasurementSetupPage({ params }: { params: Promise
     <main className="p-8 max-w-[900px] mx-auto">
       <div className="mb-8">
         <Link
-          href={`/admin/content/${id}`}
+          href={backToEditor ? `/admin/content/${id}/edit` : `/admin/content/${id}`}
           className="text-sm font-body text-text-muted hover:text-brand-cyan transition-colors"
         >
-          &larr; Back to content workflow
+          &larr; Back to {backToEditor ? 'content editor' : 'content workflow'}
         </Link>
         <div className="mt-4">
           <h1 className="text-2xl font-heading font-bold text-brand-navy">Measurement setup</h1>

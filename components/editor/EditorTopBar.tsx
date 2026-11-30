@@ -232,6 +232,18 @@ function OverflowMenu({
                 Visibility reports →
               </Link>
               )}
+              {/* Same audience as the measurement route (requireOnboardingSessionAccess). */}
+              {canPublishLive && (
+              <Link
+                href={`/admin/content/${sessionId}/measurement`}
+                role="menuitem"
+                className={`${itemClass} text-text-secondary hover:text-brand-cyan`}
+                title="GA4, Search Console, Bing, social profiles, Sendible and post short links for this site. Saving pushes them to the draft branch; publish to make them live."
+                onClick={() => setOpen(false)}
+              >
+                Measurement setup →
+              </Link>
+              )}
               <Link
                 href={`/admin/content/${sessionId}/plans`}
                 role="menuitem"
