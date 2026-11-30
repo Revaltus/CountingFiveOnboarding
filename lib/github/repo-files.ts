@@ -1468,6 +1468,23 @@ async function mapWithConcurrency<T, R>(
 
 const COMMIT_DETAIL_CONCURRENCY = 4
 
+// Just the paths + statuses the draft changed relative to main (one compare
+// call, no per-commit attribution). compareCommits lists at most 300 files.
+export async function getDraftChangedPaths(
+  slug: string
+): Promise<{ path: string; status: string; previousPath?: string }[]> {
+  const octokit = getOctokit()
+  const { owner, repo } = resolveRepo(slug)
+  const cmp = await withRateLimitRetry(() =>
+    octokit.repos.compareCommits({ owner, repo, base: MAIN_BRANCH, head: DRAFT_BRANCH })
+  )
+  return (cmp.data.files ?? []).map((f) => ({
+    path: f.filename,
+    status: f.status,
+    ...(f.previous_filename ? { previousPath: f.previous_filename } : {}),
+  }))
+}
+
 // List every file the draft branch changed relative to live (main) — the
 // unpublished changes. compareCommits gives the per-file status + diff; we
 // attribute each file to the newest draft commit that touched it (who last

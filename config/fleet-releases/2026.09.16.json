@@ -1,0 +1,44 @@
+{
+  "_note": "Template 2026.09.16 (feat/measurement-hygiene, template commits 886786c + review fix 6f4c71f, on top of 97a22b5). File set = the CHANGELOG 'Rollout notes (template 2026.09.15 → 2026.09.16)' list. Measurement playbook Phase A: content/measurement.json (GA4/GTM ids override the env vars, Google/Bing verification meta, IndexNow key at /indexnow-key.txt, /r/<code> short links with UTMs), click events with placement (phone/email/outbound/cta + newsletter_signup), Consent Mode v2 basic, honest sitemap <lastmod> + JSON-LD dateModified from content/lastmod.json (no build-date stamping). Run scripts/backfill-lastmod.ts after the rollout. theme.css, package.json and package-lock.json untouched.",
+  "templateVersion": "2026.09.16",
+  "notes": "Measurement: the site now records phone, email, outbound and button clicks (with where on the page they happened), reads its Google Analytics and search-engine verification settings from the platform, and tells search engines only about pages that really changed.",
+  "exclude": [
+    "\\.png$",
+    "^e2e/.*-snapshots/"
+  ],
+  "themeCss": "none",
+  "lockfile": "ignore",
+  "expectFiles": {
+    "overwrite": [
+      ".env.example",
+      "CHANGELOG.md",
+      "docs/go-live-checklist.md",
+      "next.config.ts",
+      "src/app/layout.tsx",
+      "src/app/page.tsx",
+      "src/app/sitemap.test.ts",
+      "src/app/sitemap.ts",
+      "src/components/analytics/Analytics.tsx",
+      "src/components/assembly/GeneratedMarkdownPage.tsx",
+      "src/components/layout/SchemaScript.test.ts",
+      "src/components/layout/SchemaScript.tsx",
+      "src/lib/analytics/track-event.test.ts",
+      "src/lib/analytics/track-event.ts",
+      "src/lib/theme/template-marker.test.ts"
+    ],
+    "add": [
+      "src/app/indexnow-key.txt/route.ts",
+      "src/components/analytics/ClickTracker.tsx",
+      "src/lib/analytics/click-event.test.ts",
+      "src/lib/analytics/click-event.ts",
+      "src/lib/analytics/consent.test.ts",
+      "src/lib/content/get-lastmod.ts",
+      "src/lib/content/get-measurement-config.ts",
+      "src/lib/content/lastmod.test.ts",
+      "src/lib/content/lastmod.ts",
+      "src/lib/content/measurement.test.ts",
+      "src/lib/content/measurement.ts"
+    ],
+    "delete": []
+  }
+}

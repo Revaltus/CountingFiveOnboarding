@@ -1982,6 +1982,51 @@ export type Database = {
           },
         ]
       }
+      site_measurement_settings: {
+        Row: {
+          checklist: Json
+          created_at: string
+          id: string
+          session_id: string
+          settings: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          checklist?: Json
+          created_at?: string
+          id?: string
+          session_id: string
+          settings?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          checklist?: Json
+          created_at?: string
+          id?: string
+          session_id?: string
+          settings?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_measurement_settings_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_measurement_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           booking_provider: string
