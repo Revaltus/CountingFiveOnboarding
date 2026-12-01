@@ -2045,6 +2045,8 @@ export type Database = {
           gsc_status: string
           id: string
           last_checked_at: string | null
+          launch_date: string | null
+          monthly_claimed_at: string | null
           session_id: string
           updated_at: string
         }
@@ -2066,6 +2068,8 @@ export type Database = {
           gsc_status?: string
           id?: string
           last_checked_at?: string | null
+          launch_date?: string | null
+          monthly_claimed_at?: string | null
           session_id: string
           updated_at?: string
         }
@@ -2087,6 +2091,8 @@ export type Database = {
           gsc_status?: string
           id?: string
           last_checked_at?: string | null
+          launch_date?: string | null
+          monthly_claimed_at?: string | null
           session_id?: string
           updated_at?: string
         }
@@ -2348,6 +2354,8 @@ export type Database = {
           overall_grade: string | null
           overall_score: number | null
           pdf_path: string | null
+          period_month: string | null
+          results: Json | null
           published_at: string | null
           published_by: string | null
           result: Json | null
@@ -2374,6 +2382,8 @@ export type Database = {
           overall_grade?: string | null
           overall_score?: number | null
           pdf_path?: string | null
+          period_month?: string | null
+          results?: Json | null
           published_at?: string | null
           published_by?: string | null
           result?: Json | null
@@ -2400,6 +2410,8 @@ export type Database = {
           overall_grade?: string | null
           overall_score?: number | null
           pdf_path?: string | null
+          period_month?: string | null
+          results?: Json | null
           published_at?: string | null
           published_by?: string | null
           result?: Json | null

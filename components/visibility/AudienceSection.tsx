@@ -3,6 +3,8 @@ import type { AudienceScore, CheckResult, VisibilityNarrativeSection } from '@/l
 import { AUD_BG, AUD_BG_TINT, AUD_BORDER, AUD_MARKER, audienceSectionId } from './audience-styles'
 import { AudienceBadge } from './AudienceBadge'
 import { CheckList } from './CheckList'
+import { ResultsBlock } from './ResultsBlock'
+import type { AudienceResults } from '@/lib/visibility/results-types'
 
 export function AudienceSection({
   meta,
@@ -10,12 +12,16 @@ export function AudienceSection({
   section,
   checks,
   checksOpen = false,
+  results = null,
+  month = null,
 }: {
   meta: AudienceMeta
   score: AudienceScore
   section: VisibilityNarrativeSection
   checks: CheckResult[]
   checksOpen?: boolean
+  results?: AudienceResults | null
+  month?: string | null
 }) {
   const listCls = `mt-2 list-disc space-y-1.5 pl-5 text-sm font-body text-text-primary ${AUD_MARKER[meta.key]}`
   return (
@@ -44,6 +50,8 @@ export function AudienceSection({
           <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </summary>
+
+      {results && month && <ResultsBlock audience={meta.key} results={results} month={month} />}
 
       <div className="grid gap-5 px-6 py-5 md:grid-cols-2">
         <div>

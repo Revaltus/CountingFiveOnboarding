@@ -1,6 +1,8 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { AUDIENCES } from '@/lib/visibility/audiences'
 import type { CheckStatus, VisibilityNarrative, VisibilityResult } from '@/lib/visibility/types'
+import type { ResultMetric, ResultsLayer } from '@/lib/visibility/results-types'
+import { baselineDelta, formatValue, monthYear, priorDelta } from '@/lib/visibility/results-format'
 import { PDF_AUDIENCE_COLORS, PDF_COLORS } from './palette'
 
 const s = StyleSheet.create({
@@ -32,6 +34,16 @@ const s = StyleSheet.create({
   checkStatus: { width: 64, fontSize: 9, fontWeight: 'bold' },
   checkLabel: { flex: 1, fontSize: 9 },
   checkDetail: { fontSize: 8, color: PDF_COLORS.muted },
+  resultsHead: { fontSize: 11, fontWeight: 'bold', color: PDF_COLORS.teal, marginTop: 4, marginBottom: 6 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },
+  card: { width: '33.33%', paddingHorizontal: 3, marginBottom: 6 },
+  cardInner: { borderWidth: 0.75, borderColor: PDF_COLORS.rule, borderRadius: 4, padding: 7 },
+  cardLabel: { fontSize: 8, color: PDF_COLORS.muted },
+  cardValue: { fontSize: 16, fontWeight: 'bold', color: PDF_COLORS.ink, marginTop: 2 },
+  cardDelta: { fontSize: 8, marginTop: 2, color: PDF_COLORS.body },
+  cardSource: { fontSize: 7, color: PDF_COLORS.faint, marginTop: 2 },
+  note: { fontSize: 8, color: PDF_COLORS.muted, marginTop: 2, marginBottom: 4 },
+  audResult: { fontSize: 8, color: PDF_COLORS.muted, textAlign: 'right' },
   footer: { position: 'absolute', bottom: 28, left: 48, right: 48, fontSize: 8, color: PDF_COLORS.faint, textAlign: 'center' },
 })
 
@@ -53,13 +65,69 @@ function Bullets({ items, color }: { items: string[]; color: string }) {
   )
 }
 
+// The built-in PDF fonts have no arrow or ≤ glyphs: spell them out.
+const pdfText = (t: string) => t.replace(/▲ ?/g, 'up ').replace(/▼ ?/g, 'down ').replace(/≤/g, '<=').replace(/≥/g, '>=')
+
+function shiftMonth(month: string, n: number): string {
+  const d = new Date(`${month}-01T00:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() + n)
+  return d.toISOString().slice(0, 7)
+}
+
+function headlineText(m: ResultMetric | null): string {
+  if (!m) return ''
+  const v = formatValue(m, m.value)
+  if (m.changePct == null) return `${v} ${m.label.toLowerCase()} · no baseline`
+  const c = Math.round(m.changePct)
+  return `${v} ${m.label.toLowerCase()} · ${c > 0 ? '+' : ''}${c}% vs baseline`
+}
+
+function ResultsStrip({ results, audience, color }: { results: ResultsLayer; audience: keyof ResultsLayer['audiences']; color: string }) {
+  const a = results.audiences[audience]
+  if (!a?.metrics.length) return null
+  return (
+    <View wrap={false}>
+      <Text style={[s.resultsHead, { borderBottom: `2pt solid ${color}`, paddingBottom: 3 }]}>Results · {monthYear(results.month)}</Text>
+      <View style={s.cards}>
+        {a.metrics.map((m) => {
+          const prior = priorDelta(m, shiftMonth(results.month, -1))
+          const base = baselineDelta(m)
+          return (
+            <View key={m.id} style={s.card}>
+              <View style={s.cardInner}>
+                <Text style={s.cardLabel}>{m.label}</Text>
+                <Text style={s.cardValue}>{formatValue(m, m.value)}</Text>
+                <Text style={s.cardDelta}>
+                  {[prior ? pdfText(prior.text) : null, m.format === 'ratio' ? null : pdfText(base.text)].filter(Boolean).join(' · ')}
+                </Text>
+                <Text style={s.cardSource}>{pdfText(m.detail ? `${m.detail} · ${m.source}` : m.source)}</Text>
+              </View>
+            </View>
+          )
+        })}
+      </View>
+      {a.note && <Text style={s.note}>{pdfText(a.note)}</Text>}
+    </View>
+  )
+}
+
 function Footer({ firmName }: { firmName: string }) {
   return (
     <Text style={s.footer} fixed render={({ pageNumber, totalPages }) => `${firmName} · Visibility Report · ${pageNumber} / ${totalPages}`} />
   )
 }
 
-export function VisibilityPdf({ result, narrative, firmName }: { result: VisibilityResult; narrative: VisibilityNarrative; firmName: string }) {
+export function VisibilityPdf({
+  result,
+  narrative,
+  firmName,
+  results = null,
+}: {
+  result: VisibilityResult
+  narrative: VisibilityNarrative
+  firmName: string
+  results?: ResultsLayer | null
+}) {
   return (
     <Document title={`Visibility Report — ${firmName}`}>
       <Page size="LETTER" style={s.page}>
@@ -81,10 +149,20 @@ export function VisibilityPdf({ result, narrative, firmName }: { result: Visibil
                 <Text style={s.audLabel}>{a.label}</Text>
                 <Text style={s.audSummary}>{a.summary}</Text>
               </View>
-              <Text style={s.audScore}>{sc.score ?? '—'}{sc.grade ? ` ${sc.grade}` : ''}</Text>
+              <View>
+                <Text style={s.audScore}>{sc.score ?? '—'}{sc.grade ? ` ${sc.grade}` : ''}</Text>
+                {results && <Text style={s.audResult}>{pdfText(headlineText(results.audiences[a.key]?.headline ?? null))}</Text>}
+              </View>
             </View>
           )
         })}
+        {results && (
+          <Text style={s.note}>
+            {results.measurable
+              ? `${results.ahead} of ${results.measurable} audiences ahead of the pre-launch baseline in ${monthYear(results.month)}.`
+              : `Results for ${monthYear(results.month)}; no pre-launch baseline to compare with yet.`}
+          </Text>
+        )}
         <Text style={s.h3}>Overview</Text>
         <Text style={s.para}>{narrative.overview}</Text>
         <Footer firmName={firmName} />
@@ -107,6 +185,7 @@ export function VisibilityPdf({ result, narrative, firmName }: { result: Visibil
               </View>
               <Text style={s.bandScore}>{sc.score ?? '—'}{sc.grade ? ` ${sc.grade}` : ''}</Text>
             </View>
+            {results && <ResultsStrip results={results} audience={a.key} color={c.base} />}
             {sec.wins.length > 0 && (
               <>
                 <Text style={[s.h3, { borderBottom: `2pt solid ${c.base}`, paddingBottom: 3 }]}>What&apos;s working</Text>

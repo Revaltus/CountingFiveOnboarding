@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { AUDIENCES } from '@/lib/visibility/audiences'
 import { NARRATIVE_LIMITS } from '@/lib/visibility/narrative'
 import type { TrendPoint } from '@/lib/visibility/trend'
+import type { ResultsLayer } from '@/lib/visibility/results-types'
 import type { AudienceKey, VisibilityNarrative, VisibilityResult } from '@/lib/visibility/types'
 import { ReportBody } from './ReportBody'
 import { AudienceBadge } from './AudienceBadge'
@@ -49,6 +50,7 @@ export function ReportEditor({
   result,
   narrative,
   trend,
+  results = null,
   createdAt,
 }: {
   reportId: string
@@ -58,6 +60,7 @@ export function ReportEditor({
   result: VisibilityResult
   narrative: VisibilityNarrative
   trend: TrendPoint[]
+  results?: ResultsLayer | null
   createdAt: string
 }) {
   const router = useRouter()
@@ -192,7 +195,7 @@ export function ReportEditor({
         <h2 className="mb-4 text-xs font-heading font-semibold uppercase tracking-wide text-text-secondary">
           {isDraft ? 'Preview — what the client will see' : 'Published report'}
         </h2>
-        <ReportBody result={result} narrative={current} trend={trend} />
+        <ReportBody result={result} narrative={current} trend={trend} results={results} />
       </div>
     </div>
   )

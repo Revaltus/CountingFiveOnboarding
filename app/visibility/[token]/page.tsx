@@ -6,6 +6,7 @@ import { isUuid } from '@/lib/design/input-validation'
 import { createServerClient } from '@/lib/supabase/server'
 import { coerceNarrative } from '@/lib/visibility/narrative'
 import { loadTrend } from '@/lib/visibility/trend'
+import { asResultsLayer } from '@/lib/visibility/results-format'
 import type { VisibilityResult } from '@/lib/visibility/types'
 import type { SessionSchema } from '@/types/session-schema'
 
@@ -22,7 +23,7 @@ export default async function PublicVisibilityReportPage({ params }: { params: P
   // Lookup is by random share token only — never by the internal id.
   const { data: report } = await supabase
     .from('visibility_reports')
-    .select('id, session_id, status, result, narrative, rubric_version, published_at')
+    .select('id, session_id, status, result, narrative, rubric_version, published_at, results')
     .eq('share_token', token)
     .maybeSingle()
   const narrative = coerceNarrative(report?.narrative)
@@ -55,7 +56,7 @@ export default async function PublicVisibilityReportPage({ params }: { params: P
         <h1 className="mt-1 text-3xl font-heading font-bold text-brand-navy">{firmName}</h1>
         <p className="mt-1 text-sm font-body text-text-secondary">{result.domain} · {date}</p>
         <div className="mt-8">
-          <ReportBody result={result} narrative={narrative} trend={trend} />
+          <ReportBody result={result} narrative={narrative} trend={trend} results={asResultsLayer(report.results)} />
         </div>
       </div>
     </main>

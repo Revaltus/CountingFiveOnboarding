@@ -33,6 +33,13 @@ const KIND_PATTERNS: Record<PageKind, RegExp> = {
   testimonials: /testimonial|review|case[- ]stud|success[- ]stor/,
 }
 
+/** First page kind a URL path matches (path only; works for old and new sites). */
+export function classifyPath(path: string): PageKind | null {
+  const p = path.toLowerCase()
+  for (const kind of Object.keys(KIND_PATTERNS) as PageKind[]) if (KIND_PATTERNS[kind].test(p)) return kind
+  return null
+}
+
 function pathOf(url: string): string {
   try {
     return new URL(url).pathname || '/'

@@ -76,3 +76,54 @@ export interface SourceSnapshot<T> {
   window: DateWindow
   unavailable: UnavailableSection[]
 }
+
+// ---------------------------------------------------------------- monthly (mig 090)
+// One full calendar month per source. Pre-launch months are the baseline.
+
+/** GA4 events the template sends; inquiries are derived from these. */
+export const INQUIRY_EVENTS = ['generate_lead', 'newsletter_signup', 'phone_click', 'email_click'] as const
+export type InquiryEvent = (typeof INQUIRY_EVENTS)[number]
+export type EventCounts = Record<InquiryEvent, number>
+
+/** Inquiries = leads (minus newsletter sign-ups, which also fire generate_lead) + phone + email clicks. */
+export function inquiriesOf(e: EventCounts): number {
+  return Math.max(0, e.generate_lead - e.newsletter_signup) + e.phone_click + e.email_click
+}
+
+export interface GscMonth {
+  property: string
+  month: string // YYYY-MM
+  totals: SearchRow
+  /** Clicks/impressions on searches containing the firm's name; null when no brand terms. */
+  brand: { terms: string[]; clicks: number; impressions: number } | null
+  queries: Array<{ query: string } & SearchRow>
+  pages: Array<{ page: string } & SearchRow>
+}
+
+export interface Ga4Month {
+  propertyId: string
+  month: string
+  totals: { users: number; sessions: number; engagedSessions: number }
+  events: EventCounts
+  /** Per page path: inquiry-event counts on that page. */
+  eventPages: Array<{ page: string } & EventCounts>
+  pageViews: Array<{ page: string; views: number }>
+  aiSources: Array<{ source: string; sessions: number } & EventCounts>
+  linkedinSessions: number
+}
+
+export interface BingMonth {
+  siteUrl: string
+  month: string
+  clicks: number
+  impressions: number
+}
+
+export type MonthlyData = GscMonth | Ga4Month | BingMonth
+
+export interface MonthlyRow<T = MonthlyData> {
+  source: SiteDataSource
+  month: string
+  data: T
+  unavailable: UnavailableSection[]
+}

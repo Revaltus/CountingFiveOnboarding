@@ -17,14 +17,14 @@ export function AudienceBadge({ audience, size = 'md' }: { audience: AudienceKey
 }
 
 // A score in the audience's colours: light tint, base-colour border, navy text.
-export function AudienceScoreChip({ audience, score }: { audience: AudienceKey; score: number | null }) {
+export function AudienceScoreChip({ audience, score, text }: { audience: AudienceKey; score: number | null; text?: string }) {
   const meta = audienceMeta(audience)
   return (
     <span
-      title={`${meta.n}. ${meta.label}: ${score ?? 'not measured'}`}
+      title={`${meta.n}. ${meta.label}: ${text ?? score ?? 'not measured'}`}
       className={`inline-flex h-7 min-w-9 items-center justify-center gap-1 rounded-full border-2 px-1.5 font-heading text-[11px] font-bold text-brand-navy ${AUD_BG_TINT[audience]} ${AUD_BORDER[audience]}`}
     >
-      {score ?? '—'}
+      {text ?? score ?? '—'}
     </span>
   )
 }

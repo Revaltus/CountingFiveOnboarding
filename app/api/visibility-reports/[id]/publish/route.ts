@@ -5,6 +5,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { loadReportForUser } from '@/lib/visibility/access'
 import { coerceNarrative } from '@/lib/visibility/narrative'
 import type { VisibilityResult } from '@/lib/visibility/types'
+import { asResultsLayer } from '@/lib/visibility/results-format'
 import type { SessionSchema } from '@/types/session-schema'
 
 export const runtime = 'nodejs'
@@ -29,7 +30,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const pdfPath = `pdfs/${report.session_id}/visibility-${report.id}.pdf`
   try {
-    const pdf = await renderVisibilityPdf(result, narrative, firmName)
+    const pdf = await renderVisibilityPdf(result, narrative, firmName, asResultsLayer(report.results))
     const { error: upErr } = await supabase.storage
       .from('session-assets')
       .upload(pdfPath, pdf, { contentType: 'application/pdf', upsert: true })
