@@ -167,7 +167,7 @@ function sitemapDecisionsBlock(
     }
   }
 
-  return `\n\n${lines.join('\n')}\nCapture exceptions into _meta.sitemap_decisions: { skip_new_pages: [urls client doesn't want], keep_pages: [current URLs the client wants kept instead of consolidated], notes: "any free-text concerns" }. Default both arrays to [] when the client accepts the proposal as-is.`
+  return `\n\n${lines.join('\n')}\nCapture exceptions into _meta.sitemap_decisions: { skip_new_pages: [URL of EVERY page the client wants removed — new or existing, from anywhere in the conversation], keep_pages: [current URLs the client wants kept instead of consolidated], notes: "any free-text concerns" }. Default both arrays to [] when the client accepts the proposal as-is.`
 }
 
 function phase0Instructions(): string {

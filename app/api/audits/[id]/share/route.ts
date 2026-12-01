@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { randomBytes } from 'node:crypto'
 import { requireAuditAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
@@ -30,7 +31,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     .from('audit_runs')
     .update({ share_token: token, shared_at: new Date().toISOString() })
     .eq('id', id)
-  if (error) return NextResponse.json({ error: 'Could not create share link' }, { status: 500 })
+  if (error) return internalError('audits:share', error, 'Could not create share link')
 
   return NextResponse.json({ token })
 }
@@ -46,7 +47,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     .from('audit_runs')
     .update({ share_token: null, shared_at: null })
     .eq('id', id)
-  if (error) return NextResponse.json({ error: 'Could not revoke share link' }, { status: 500 })
+  if (error) return internalError('audits:unshare', error, 'Could not revoke share link')
 
   return NextResponse.json({ ok: true })
 }

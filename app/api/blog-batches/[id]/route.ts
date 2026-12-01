@@ -108,8 +108,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { data, error } = await supabase.from('blog_batches').delete().eq('id', id).select('id')
 
   if (error) {
-    console.error('[blog-batch] delete failed:', error.message)
-    return NextResponse.json({ error: 'Failed to delete batch' }, { status: 500 })
+    return internalError('blog-batch:delete', error, 'Failed to delete batch')
   }
   if (!data?.length) {
     return NextResponse.json({ error: 'Batch not found' }, { status: 404 })

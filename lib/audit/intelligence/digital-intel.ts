@@ -14,6 +14,7 @@ import type {
   PersonnelProfile,
   SocialPresenceItem,
 } from '../types'
+import { asStr, asStrArr, asObjArr } from '@/lib/util/coerce'
 
 export interface DigitalIntelInput {
   siteName: string
@@ -27,13 +28,6 @@ export interface DigitalIntelInput {
 // transient miss on the niche-gap block.
 const DIGITAL_INTEL_ATTEMPTS = 2
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 function asFootprint(v: unknown): FootprintStrength {
   const s = asStr(v).toLowerCase()

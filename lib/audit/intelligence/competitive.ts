@@ -8,6 +8,7 @@ import { BACKGROUND_MEDIUM_PROVIDER_OPTIONS, OUTLINE_PROVIDER_OPTIONS } from '@/
 import { getGrade } from '../scoring'
 import { serperEnabled, serperSearch } from '../serper-search'
 import type { CompetitiveIntelligence, DetectedNiche, KeywordRanking } from '../types'
+import { asStr, asStrArr } from '@/lib/util/coerce'
 
 const MAX_KEYWORDS = 5
 
@@ -24,11 +25,6 @@ export interface CompetitiveInput {
   }
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
 
 function clampScore(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v)

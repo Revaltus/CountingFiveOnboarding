@@ -18,6 +18,7 @@ import type { SessionSchema } from '@/types/session-schema'
 import type { AuditResult, BusinessSignals } from '@/types/audit-result'
 import { hoursLinesToRecord, openingHoursToRecord, phoneKey } from '@/lib/audit/contact-hours'
 import { defaultMeta } from '@/lib/session/default-meta'
+import { asStr, asStrArr, asObjArr } from '@/lib/util/coerce'
 
 export interface DraftCoverage {
   pagesCrawled: number
@@ -73,11 +74,6 @@ interface DraftModel {
   }
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean) : []
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 // A Google Business Profile / Maps listing URL, if one is among the site's
 // social/outbound links. Feeds the location's schema.org `sameAs` for local pack.

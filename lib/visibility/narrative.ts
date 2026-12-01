@@ -1,9 +1,9 @@
 import { AUDIENCE_KEYS } from './audiences'
 import type { AudienceKey, CheckResult, VisibilityNarrative, VisibilityNarrativeSection } from './types'
+import { asStr as str } from '@/lib/util/coerce'
 
 export const NARRATIVE_LIMITS = { overview: 2000, item: 400, wins: 4, opportunities: 3 } as const
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(Boolean) : [])
 
 // Lenient: for model output. Trims, drops blanks, clamps lengths and counts.

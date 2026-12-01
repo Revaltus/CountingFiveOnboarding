@@ -270,8 +270,7 @@ export async function POST(
   ])
   const deleteErr = deletes.find((d) => d.error)?.error
   if (deleteErr) {
-    console.error('[sitemap] Clearing previous pipeline rows failed:', deleteErr)
-    return NextResponse.json({ error: 'Failed to clear previous pipeline rows; retry' }, { status: 500 })
+    return internalError('sitemap:clear-rows', deleteErr, 'Failed to clear previous pipeline rows; retry')
   }
 
   // Seed research_results, page_outlines, generated_pages for each page.

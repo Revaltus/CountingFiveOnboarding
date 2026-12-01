@@ -14,10 +14,8 @@ import type {
   NarrativePriority,
   NarrativeRecommendation,
 } from '../types'
+import { asStr, asObjArr } from '@/lib/util/coerce'
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 function asPriority(v: unknown): NarrativePriority {
   const s = asStr(v).toLowerCase()

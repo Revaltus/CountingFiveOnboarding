@@ -10,6 +10,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import { partitionNiches, partitionServices, partitionSubCategories, resolveBlockParent } from './page-treatment'
 import { slugify } from './sitemap-utils'
+import { operatorExclusions } from './exclusion-match'
 import { ensureBlockParents } from './sitemap-proposer'
 import { normalizeSitemapHierarchy, sitemapKey, subtreeKeys } from './sitemap-hierarchy'
 
@@ -17,8 +18,10 @@ type ProposedSitemap = NonNullable<SessionSchema['proposed_sitemap']>
 type SitemapPage = ProposedSitemap[number]
 
 const lastSegment = (url: string): string => sitemapKey(url).split('/').filter(Boolean).pop() ?? ''
+// "Estates & Trusts | Firm CPAs" and "Estates and Trusts" compare equal.
+const itemSlug = (text: string): string => slugify(text.split('|')[0].replace(/&/g, ' and '))
 const nameSlugs = (items: Array<{ name?: string } | null | undefined>): string[] =>
-  items.map((i) => (typeof i?.name === 'string' ? slugify(i.name) : '')).filter(Boolean)
+  items.map((i) => (typeof i?.name === 'string' ? itemSlug(i.name) : '')).filter(Boolean)
 
 interface Stripped {
   /** Service/industry slugs that must not have their own page. */
@@ -27,6 +30,8 @@ interface Stripped {
   subs: Array<{ niche: string; sub: string }>
   /** Kept industry pages; pages nested under one are sub-service pages, not top-level items. */
   keptNiches: Set<string>
+  /** Operator content exclusions (e.g. "remove the Estates & Trusts page" in chat). These win over kept items. */
+  excluded: Set<string>
 }
 
 function strippedItems(schema: SessionSchema): Stripped {
@@ -48,7 +53,8 @@ function strippedItems(schema: SessionSchema): Stripped {
     const allSubs = Array.isArray(n.subCategories) ? n.subCategories : []
     for (const sub of nameSlugs(allSubs)) if (!pageSubSlugs.has(sub)) subs.push({ niche, sub })
   }
-  return { top, subs, keptNiches: new Set(nameSlugs(pageNiches)) }
+  const excluded = new Set(operatorExclusions(schema).map(itemSlug).filter(Boolean))
+  return { top, subs, keptNiches: new Set(nameSlugs(pageNiches)), excluded }
 }
 
 function requiredParentKeys(schema: SessionSchema): Set<string> {
@@ -67,11 +73,11 @@ export function reconcileSitemapWithReviews(
 ): ProposedSitemap {
   const strip = strippedItems(schema)
   const protectedKeys = requiredParentKeys(schema)
-  const removedKeys = new Set(
-    [...(schema._meta?.removed_pages ?? []), ...(schema._meta?.sitemap_decisions?.skip_new_pages ?? [])]
-      .filter((u): u is string => typeof u === 'string' && !!u.trim())
-      .map(sitemapKey),
-  )
+  const keysOf = (list: unknown[] | undefined) =>
+    (list ?? []).filter((u): u is string => typeof u === 'string' && !!u.trim()).map(sitemapKey)
+  const removedKeys = new Set(keysOf(schema._meta?.removed_pages))
+  // Chat skips are never released, so a page the operator re-adds by hand wins.
+  const skippedKeys = new Set(keysOf(schema._meta?.sitemap_decisions?.skip_new_pages))
 
   const roots: string[] = []
   for (const p of pages) {
@@ -84,9 +90,12 @@ export function reconcileSitemapWithReviews(
     const segs = k.split('/').filter(Boolean)
     const matchesStripped =
       (!segs.slice(0, -1).some((s) => strip.keptNiches.has(s)) &&
-        (strip.top.has(seg) || (typeof p.title === 'string' && strip.top.has(slugify(p.title))))) ||
+        (strip.top.has(seg) || (typeof p.title === 'string' && strip.top.has(itemSlug(p.title))))) ||
+      strip.excluded.has(seg) ||
+      (typeof p.title === 'string' && strip.excluded.has(itemSlug(p.title))) ||
       strip.subs.some((s) => s.sub === seg && segs.slice(0, -1).includes(s.niche))
-    if (removedKeys.has(k) || (matchesStripped && !operatorAdded.has(k))) roots.push(p.url)
+    const skipped = skippedKeys.has(k) && !operatorAdded.has(k)
+    if (removedKeys.has(k) || skipped || (matchesStripped && !operatorAdded.has(k))) roots.push(p.url)
   }
 
   const gone = new Set<string>()

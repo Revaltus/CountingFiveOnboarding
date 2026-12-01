@@ -1,6 +1,7 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { requireSessionAccess } from '@/lib/auth/access'
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { UUID_RE } from '@/lib/validation/uuid'
 
 // Resolve and validate a session-assets storage path. Only the two path
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
     .from('session-assets')
     .createSignedUrl(resolved.path, 300) // 5-minute signed URL
 
-  if (error || !data) return NextResponse.json({ error: 'Could not generate download link' }, { status: 500 })
+  if (error || !data) return internalError('pdf/download', error ?? 'no signed URL returned', 'Could not generate download link')
 
   return NextResponse.redirect(data.signedUrl)
 }

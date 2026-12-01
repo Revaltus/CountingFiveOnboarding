@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireAdminUser } from '@/lib/auth/access'
 import { readJsonBody } from '@/app/api/_json'
@@ -59,14 +60,12 @@ export async function DELETE(
     )
     filesToRemove = lists.flat()
   } catch (err) {
-    console.error('[DELETE session] storage list failed:', err)
-    return NextResponse.json({ error: 'Failed to list session files' }, { status: 500 })
+    return internalError('DELETE session:storage-list', err, 'Failed to list session files')
   }
   for (let i = 0; i < filesToRemove.length; i += 1000) {
     const { error: removeErr } = await bucket.remove(filesToRemove.slice(i, i + 1000))
     if (removeErr) {
-      console.error('[DELETE session] storage remove failed:', removeErr)
-      return NextResponse.json({ error: 'Failed to remove session files' }, { status: 500 })
+      return internalError('DELETE session:storage-remove', removeErr, 'Failed to remove session files')
     }
   }
 
@@ -78,13 +77,11 @@ export async function DELETE(
   ])
   const relatedErr = related.find(r => r.error)?.error
   if (relatedErr) {
-    console.error('[DELETE session] related-row delete failed:', relatedErr)
-    return NextResponse.json({ error: 'Failed to delete session records' }, { status: 500 })
+    return internalError('DELETE session:related-rows', relatedErr, 'Failed to delete session records')
   }
   const { error: sessionErr } = await supabase.from('sessions').delete().eq('id', id)
   if (sessionErr) {
-    console.error('[DELETE session] session delete failed:', sessionErr)
-    return NextResponse.json({ error: 'Failed to delete session' }, { status: 500 })
+    return internalError('DELETE session:session-row', sessionErr, 'Failed to delete session')
   }
 
   return NextResponse.json({ success: true })
@@ -145,8 +142,7 @@ export async function PATCH(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
-    console.error('[sessions PATCH] write failed:', err)
-    return NextResponse.json({ error: 'Save failed' }, { status: 500 })
+    return internalError('sessions PATCH', err, 'Save failed')
   }
 
   // Refresh the downloadable MBP if this session is already approved.

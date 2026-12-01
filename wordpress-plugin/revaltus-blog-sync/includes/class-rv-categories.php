@@ -26,6 +26,13 @@ final class RV_Categories {
 	const POST_META         = '_rv_assigned_terms';
 
 	/**
+	 * Category ids whose term couldn't be created in the last reconcile().
+	 *
+	 * @var string[]
+	 */
+	private static $failed = array();
+
+	/**
 	 * Bring WordPress category terms in line with the feed's registry.
 	 *
 	 * @param array $feed Decoded feed.
@@ -87,7 +94,8 @@ final class RV_Categories {
 			}
 		}
 
-		$map = array();
+		$map          = array();
+		self::$failed = array();
 		foreach ( $registry['categories'] as $rv_id => $cat ) {
 			if ( isset( $by_rv_id[ $rv_id ] ) ) {
 				$term_id = (int) $by_rv_id[ $rv_id ]->term_id;
@@ -95,6 +103,7 @@ final class RV_Categories {
 			} else {
 				$term_id = self::create_or_adopt( $rv_id, $cat );
 				if ( ! $term_id ) {
+					self::$failed[] = (string) $rv_id;
 					continue;
 				}
 			}
@@ -128,6 +137,12 @@ final class RV_Categories {
 			}
 		}
 		$want = self::ids( $want );
+
+		// The post's categories exist in Revaltus but their terms couldn't be
+		// created this run: leave the post as it is; the next sync retries.
+		if ( ! $want && array_intersect( array_filter( $rv_ids, 'is_string' ), self::$failed ) ) {
+			return true;
+		}
 
 		$current = self::ids( wp_get_post_categories( $post_id ) );
 		$stored  = get_post_meta( $post_id, self::POST_META, true );

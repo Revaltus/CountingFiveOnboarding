@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireContentJobAccess } from '@/lib/auth/access'
 import { proposeSitemap } from '@/lib/content/sitemap-proposer'
@@ -67,8 +68,7 @@ export async function POST(
       }
     })
   } catch (err) {
-    console.error('[sitemap/propose] schema write failed:', err)
-    return NextResponse.json({ error: "Couldn't save the proposed sitemap" }, { status: 500 })
+    return internalError('sitemap/propose', err, "Couldn't save the proposed sitemap")
   }
 
   // Drop any prior confirmation and in-progress draft so GET serves the new

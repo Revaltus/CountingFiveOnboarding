@@ -167,8 +167,7 @@ export async function DELETE(
   // manager_clients clears assignments when the admins row goes.)
   const { error: authErr } = await supabase.auth.admin.deleteUser(id)
   if (authErr) {
-    console.error('[DELETE /api/admin/users] auth user delete failed', authErr)
-    return NextResponse.json({ error: 'Failed to remove the user account' }, { status: 500 })
+    return internalError('DELETE /api/admin/users', authErr, 'Failed to remove the user account')
   }
 
   const { error: delErr } = await supabase.from('admins').delete().eq('id', id)

@@ -9,17 +9,9 @@ import type {
   ServiceOptionGroup,
   ServiceOptionChoice,
 } from '@/types/pricing-calculator'
+import { slugifyWithFallback } from '@/lib/content/sitemap-utils'
 
 // --- local helpers ---------------------------------------------------------
-
-function slugify(input: string, fallback: string): string {
-  const s = input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-  return s || fallback
-}
 
 // De-duplicate ids across a list (calculator selection state keys on them).
 function withUniqueIds<T extends { id: string }>(rows: T[]): T[] {
@@ -151,8 +143,8 @@ export default function PricingCalculatorEditor({
       .filter(g => g.label.trim() && g.choices.length > 0)
       .map((g, gi) => ({
         ...g,
-        id: slugify(g.label, `group-${gi + 1}`),
-        choices: withUniqueIds(g.choices.map((c, ci) => ({ ...c, id: slugify(c.label, `choice-${ci + 1}`), addMonthly: Number(c.addMonthly) || 0 }))),
+        id: slugifyWithFallback(g.label, `group-${gi + 1}`),
+        choices: withUniqueIds(g.choices.map((c, ci) => ({ ...c, id: slugifyWithFallback(c.label, `choice-${ci + 1}`), addMonthly: Number(c.addMonthly) || 0 }))),
       }))
     return withUniqueIds(cleaned) as ServiceOptionGroup[]
   }
@@ -164,7 +156,7 @@ export default function PricingCalculatorEditor({
       serviceLines: withUniqueIds(
         config.serviceLines.map((l, i) => {
           const line: PricingServiceLine = {
-            id: slugify(l.label, `service-${i + 1}`),
+            id: slugifyWithFallback(l.label, `service-${i + 1}`),
             label: l.label,
             baseRate: l.baseRate,
             enabledByDefault: l.enabledByDefault,
@@ -175,9 +167,9 @@ export default function PricingCalculatorEditor({
           return line
         })
       ),
-      sizeTiers: withUniqueIds(config.sizeTiers.map((o, i) => ({ ...o, id: slugify(o.label, `size-${i + 1}`) }))),
-      complexityLevels: withUniqueIds(config.complexityLevels.map((o, i) => ({ ...o, id: slugify(o.label, `level-${i + 1}`) }))),
-      addOns: withUniqueIds(config.addOns.map((a, i) => ({ ...a, id: slugify(a.label, `addon-${i + 1}`) }))),
+      sizeTiers: withUniqueIds(config.sizeTiers.map((o, i) => ({ ...o, id: slugifyWithFallback(o.label, `size-${i + 1}`) }))),
+      complexityLevels: withUniqueIds(config.complexityLevels.map((o, i) => ({ ...o, id: slugifyWithFallback(o.label, `level-${i + 1}`) }))),
+      addOns: withUniqueIds(config.addOns.map((a, i) => ({ ...a, id: slugifyWithFallback(a.label, `addon-${i + 1}`) }))),
     }
   }
 

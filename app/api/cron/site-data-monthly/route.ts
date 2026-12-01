@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { normalizeDomain } from '@/lib/audit/index'
 import { requireCronBearer } from '@/lib/auth/cron-bearer'
 import { AUTO_DRAFT_FROM_DAY, draftDecision, rescueRun, type ExistingReport } from '@/lib/site-data/auto-draft'
@@ -25,8 +26,7 @@ export async function GET(req: Request) {
     .select('session_id, gsc_status, ga4_status, bing_status, launch_date')
     .or('gsc_status.eq.ok,ga4_status.eq.ok,bing_status.eq.ok')
   if (error) {
-    console.error('[cron/site-data-monthly] load connections failed:', error.message)
-    return NextResponse.json({ error: 'Could not load connections' }, { status: 500 })
+    return internalError('cron/site-data-monthly:load-connections', error, 'Could not load connections')
   }
 
   let captures = 0

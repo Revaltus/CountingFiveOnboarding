@@ -8,6 +8,11 @@ export function slugify(input: string): string {
   return input.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
+/** slugify capped at `max` chars, with a fallback when nothing slug-worthy is left. */
+export function slugifyWithFallback(input: string, fallback: string, max = 60): string {
+  return slugify(input).slice(0, max) || fallback
+}
+
 // Walk the parent chain for a URL, capped to guard against accidental cycles
 // in user-edited sitemaps. Returns the chain root-first.
 export function parentChain<T extends SitemapNode>(

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { readJsonBody } from '@/app/api/_json'
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     .download(logoAsset.storage_path)
 
   if (downloadError || !fileData) {
-    return NextResponse.json({ error: 'Failed to download logo' }, { status: 500 })
+    return internalError('palette/generate', downloadError ?? 'logo download returned no data', 'Failed to download logo')
   }
 
   const buffer = Buffer.from(await fileData.arrayBuffer())

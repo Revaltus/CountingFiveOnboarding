@@ -9,12 +9,8 @@ import { stampProvenance } from '@/lib/mbp/provenance'
 import type { GapItem } from '@/types/gap-item'
 import type { SessionSchema } from '@/types/session-schema'
 import type { TokenContext } from '@/lib/content/token-usage'
+import { asStr, asStrArr, asObjArr } from '@/lib/util/coerce'
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean) : []
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 // The shape the model returns — every field optional, defensively coerced.
 export interface NotesModel {

@@ -129,6 +129,15 @@ export function preserveAppendOnlyMarkers(
       new Set([...(prev as unknown[]), ...(next as unknown[])])
     )
   }
+  // Same for pages the client asked to remove: a later chat turn that resends
+  // sitemap_decisions with a shorter list must not resurrect earlier removals.
+  type Decisions = { skip_new_pages?: unknown }
+  const prevSkips = ((before._meta as { sitemap_decisions?: Decisions } | undefined)?.sitemap_decisions)?.skip_new_pages
+  const mergedDecisions = (merged._meta as { sitemap_decisions?: Decisions } | undefined)?.sitemap_decisions
+  if (mergedDecisions && Array.isArray(prevSkips)) {
+    const next = Array.isArray(mergedDecisions.skip_new_pages) ? mergedDecisions.skip_new_pages : []
+    mergedDecisions.skip_new_pages = Array.from(new Set([...(prevSkips as unknown[]), ...(next as unknown[])]))
+  }
   return merged
 }
 

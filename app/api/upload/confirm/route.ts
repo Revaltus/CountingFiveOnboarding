@@ -1,5 +1,6 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { fileTypeFromBuffer } from 'file-type'
 import { readJsonBody } from '@/app/api/_json'
 import { requireSessionAccess } from '@/lib/auth/access'
@@ -110,8 +111,7 @@ export async function POST(req: Request) {
     .single()
 
   if (error) {
-    console.error('[upload/confirm]', error)
-    return NextResponse.json({ error: 'Failed to record asset' }, { status: 500 })
+    return internalError('upload/confirm', error, 'Failed to record asset')
   }
 
   return NextResponse.json({ assetId: asset.id })

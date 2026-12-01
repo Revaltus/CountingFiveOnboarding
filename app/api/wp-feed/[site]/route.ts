@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { resolveSite, verifyBearer } from '@/lib/wordpress/sites'
 import { resolveOrigin } from '@/lib/wordpress/origin'
 import { buildFeed, pluginSupportsInlineImages } from '@/lib/wordpress/feed-builder'
@@ -35,7 +36,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ site: st
   } catch (err) {
     // Log the real cause; return a generic message (this endpoint is called by
     // external WordPress hosts — never echo internal/GitHub error detail).
-    console.error('[wp-feed] failed', err)
-    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    return internalError('wp-feed', err, 'Internal error')
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { z } from 'zod'
 import { requireAuditorCapability, getAccessibleAuditScope } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
@@ -39,8 +40,7 @@ export async function PATCH(req: Request) {
   if (scope) domainQuery = domainQuery.eq('created_by', scope.createdBy)
   const { data: domainRows, error: domainErr } = await domainQuery
   if (domainErr) {
-    console.error('[audit-group] domain lookup failed:', domainErr.message)
-    return NextResponse.json({ error: 'Failed to move audits' }, { status: 500 })
+    return internalError('audit-group:domain-lookup', domainErr, 'Failed to move audits')
   }
 
   const domains = [...new Set((domainRows ?? []).map((r) => r.domain))]
@@ -55,8 +55,7 @@ export async function PATCH(req: Request) {
   const { data: moved, error: updateErr } = await updateQuery.select('id')
 
   if (updateErr) {
-    console.error('[audit-group] move failed:', updateErr.message)
-    return NextResponse.json({ error: 'Failed to move audits' }, { status: 500 })
+    return internalError('audit-group:move', updateErr, 'Failed to move audits')
   }
 
   return NextResponse.json({ moved: moved?.length ?? 0, groups: AUDIT_GROUPS })

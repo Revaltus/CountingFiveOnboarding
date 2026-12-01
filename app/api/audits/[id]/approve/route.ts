@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireAdminUser } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 
@@ -33,8 +34,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     .eq('id', id)
 
   if (error) {
-    console.error('[audits] approve failed:', error)
-    return NextResponse.json({ error: 'Failed to approve audit' }, { status: 500 })
+    return internalError('audits:approve', error, 'Failed to approve audit')
   }
   return NextResponse.json({ success: true })
 }

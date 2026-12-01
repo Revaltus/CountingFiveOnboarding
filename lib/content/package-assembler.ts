@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Package assembly — the full deliverable build, extracted from the API route
-// so it can run from the admin UI (route wraps it with requireAdmin) and from
+// so it can run from the admin UI (route wraps it with an access.ts gate) and from
 // operator scripts (scripts/package-job.ts). Pure orchestration over the
 // builder libs; all gates and side effects live here.
 // ---------------------------------------------------------------------------

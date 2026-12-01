@@ -4,7 +4,7 @@
 // from the surfaces that file already renders. Does not regenerate anything
 // else (see lib/content/add-action-text-vars.ts). Idempotent.
 //
-// DRY RUN by default (like fleet-sync and strip-leaked-generator-notes):
+// DRY RUN by default (like fleet-sync):
 //
 //   npx tsx scripts/add-action-text-vars.ts <client-repo>/src/styles/theme.css            # report only
 //   npx tsx scripts/add-action-text-vars.ts <client-repo>/src/styles/theme.css --apply    # add missing tokens

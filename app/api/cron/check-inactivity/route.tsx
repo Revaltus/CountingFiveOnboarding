@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { Resend } from 'resend'
 import { render } from '@react-email/render'
 import { createServerClient } from '@/lib/supabase/server'
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   const FROM_EMAIL = process.env.RESEND_FROM_EMAIL
   const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? ''
   if (!process.env.RESEND_API_KEY || !FROM_EMAIL) {
-    return NextResponse.json({ error: 'Email not configured' }, { status: 500 })
+    return internalError('cron/check-inactivity', 'RESEND_API_KEY or RESEND_FROM_EMAIL is not set', 'Email not configured')
   }
   const resend = new Resend(process.env.RESEND_API_KEY)
 

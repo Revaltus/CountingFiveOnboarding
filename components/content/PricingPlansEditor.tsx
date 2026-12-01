@@ -24,17 +24,9 @@ import type {
   PlanFeature,
   PlanAddOn,
 } from '@/types/pricing-plans'
+import { slugifyWithFallback } from '@/lib/content/sitemap-utils'
 
 // --- local helpers ---------------------------------------------------------
-
-function slugify(input: string, fallback: string): string {
-  const s = input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-  return s || fallback
-}
 
 // De-duplicate ids across a list.
 function withUniqueIds<T extends { id: string }>(rows: T[]): T[] {
@@ -307,7 +299,7 @@ export default function PricingPlansEditor({
         const popular = t.isMostPopular && !seenPopular
         if (popular) seenPopular = true
         const tier: PlanTier = {
-          id: slugify(t.name, `tier-${i + 1}`),
+          id: slugifyWithFallback(t.name, `tier-${i + 1}`),
           name: t.name,
           monthlyPrice: Number(t.monthlyPrice) || 0,
           annualPrice: Number(t.annualPrice) || 0,
@@ -315,7 +307,7 @@ export default function PricingPlansEditor({
           features: withUniqueIds(
             t.features
               .filter(f => f.label.trim())
-              .map((f, fi) => ({ id: slugify(f.label, `feat-${fi + 1}`), label: f.label, included: f.included }))
+              .map((f, fi) => ({ id: slugifyWithFallback(f.label, `feat-${fi + 1}`), label: f.label, included: f.included }))
           ),
           cta: { label: t.cta.label || 'Get started', url: t.cta.url || '/contact' },
         }
@@ -328,7 +320,7 @@ export default function PricingPlansEditor({
       ...config,
       tiers,
       sharedFeatures: { ...config.sharedFeatures, items: config.sharedFeatures.items.filter(it => it.trim()) },
-      addOns: withUniqueIds(config.addOns.filter(a => a.label.trim()).map((a, i) => ({ ...a, id: slugify(a.label, `addon-${i + 1}`) }))),
+      addOns: withUniqueIds(config.addOns.filter(a => a.label.trim()).map((a, i) => ({ ...a, id: slugifyWithFallback(a.label, `addon-${i + 1}`) }))),
     }
   }
 

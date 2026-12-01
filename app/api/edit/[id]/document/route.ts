@@ -19,6 +19,7 @@ import {
 } from '@/lib/content/site-doc-builder'
 import type { SessionSchema } from '@/types/session-schema'
 import type { NavJson } from '@/types/nav-json'
+import { slugifyWithFallback } from '@/lib/content/sitemap-utils'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -210,16 +211,6 @@ export function formatAddress(loc: SchemaLocation | undefined): string {
   return [loc.street, loc.line2, cityStateZip].filter((s) => s?.trim()).join(', ')
 }
 
-function slugify(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'site'
-  )
-}
-
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -294,7 +285,7 @@ export async function GET(
       generatedOn,
     })
 
-    const filename = `${slugify(firmName)}-site-content.docx`
+    const filename = `${slugifyWithFallback(firmName, 'site')}-site-content.docx`
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type':

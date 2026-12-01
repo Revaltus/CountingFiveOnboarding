@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { applyNotesExtraction } from '@/lib/session-draft/apply-notes-extraction'
@@ -51,8 +52,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[extract-notes] write failed:', err)
-    return NextResponse.json({ error: 'Save failed' }, { status: 500 })
+    return internalError('extract-notes', err, 'Save failed')
   }
 
   if (!applied) {

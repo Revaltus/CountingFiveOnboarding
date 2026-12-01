@@ -113,3 +113,32 @@ describe('reconcileSitemapWithReviews — operator-added pages', () => {
     expect(nextRemovedPages([], base, [base[0]])).toEqual(['/b/faq'])
   })
 })
+
+describe('reconcileSitemapWithReviews — content exclusions from the chat', () => {
+  it('drops a kept industry page the operator excluded ("Estates and Trusts" vs "Estates & Trusts")', () => {
+    const schema: SessionSchema = {
+      niches: [niche('Estates & Trusts'), niche('Dental')],
+      business: { contentExclusions: ['Estates and Trusts', 'Realtors as a target audience'] } as SessionSchema['business'],
+    }
+    const pages: Page[] = [
+      { url: '/industries', title: 'Industries we serve', status: 'new', parent: '/' },
+      { url: '/industries/estates-and-trusts', title: 'Estates & Trusts', status: 'new', parent: '/industries' },
+      { url: '/industries/dental', title: 'Dental | Acme CPAs', status: 'update', parent: '/industries' },
+    ]
+    const urls = reconcileSitemapWithReviews(schema, pages).map((p) => p.url)
+    expect(urls).not.toContain('/industries/estates-and-trusts')
+    expect(urls).toContain('/industries/dental')
+  })
+
+  it('lets an operator re-add a page the chat skipped', () => {
+    const schema: SessionSchema = {
+      _meta: {
+        phase3_completed_chunks: [], phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
+        phase4_flagged_for_followup: [], admin_overrides: {},
+        sitemap_decisions: { skip_new_pages: ['/services/payroll'] },
+      },
+    }
+    const urls = reconcileSitemapWithReviews(schema, PAGES, new Set(['/services/payroll'])).map((p) => p.url)
+    expect(urls).toContain('/services/payroll')
+  })
+})

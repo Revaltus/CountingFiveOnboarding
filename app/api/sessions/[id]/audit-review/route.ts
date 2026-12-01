@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { asJson } from '@/lib/supabase/json-typed'
@@ -155,8 +156,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[audit-review] write failed:', err)
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    return internalError('audit-review', err, 'Update failed')
   }
 
   // Notes → MBP facts, minus the sentences already captured as instructions.

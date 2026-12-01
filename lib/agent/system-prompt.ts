@@ -67,6 +67,7 @@ CAPTURING FREEFORM INFORMATION:
 - The user may volunteer facts about the firm that fit none of the fields below. Never discard them — everything useful for building the site must be preserved.
 - If a volunteered fact maps to a structured field, file it there via update_session_data.
 - If it partially maps or is ambiguous, ask ONE brief clarifying question to place it correctly, then file it.
+- If the user asks at any point to remove or not build a page, add that page's URL to _meta.sitemap_decisions.skip_new_pages (existing entries are kept). If it's a whole service, industry or topic they don't want, also add it to business.contentExclusions.
 - If it clearly fits no structured field, store it in additional.otherDetails via update_session_data. This field is a single accumulating string: read its current value from COLLECTED DATA SO FAR and send the existing text plus the new note (append), never overwrite what's already there. Keep it as concise notes.
 
 PHASE TRANSITIONS:

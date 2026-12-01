@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { UUID_RE } from '@/lib/validation/uuid'
@@ -40,8 +41,7 @@ export async function PATCH(
     .eq('id', id)
 
   if (error) {
-    console.error('[notes] save failed:', error)
-    return NextResponse.json({ error: 'Save failed' }, { status: 500 })
+    return internalError('notes', error, 'Save failed')
   }
 
   return NextResponse.json({ success: true })

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireContentJobAccess } from '@/lib/auth/access'
 
@@ -48,7 +49,7 @@ export async function GET(
     .createSignedUrl(storagePath, 3600, download ? { download } : undefined) // 60 minutes
 
   if (error || !signedUrl) {
-    return NextResponse.json({ error: 'Failed to generate download URL' }, { status: 500 })
+    return internalError('content-jobs/download', error ?? 'no signed URL returned', 'Failed to generate download URL')
   }
 
   return NextResponse.json({ url: signedUrl.signedUrl })

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { resolveSite, verifyBearer } from '@/lib/wordpress/sites'
 import { resolveOrigin } from '@/lib/wordpress/origin'
 import { pluginDownloadUrl, readPluginRelease, type PluginInfoResponse } from '@/lib/wordpress/plugin-release'
@@ -25,7 +26,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ site: st
     }
     return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
-    console.error('[wp-feed/plugin] failed', err)
-    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    return internalError('wp-feed/plugin', err, 'Internal error')
   }
 }

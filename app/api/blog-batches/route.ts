@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, getAccessibleSessionIds, hasCapability } from '@/lib/auth/access'
 import { runBlogBatch } from '@/lib/content/blog-batch-runner'
@@ -124,8 +125,7 @@ export async function POST(req: Request) {
     .single()
 
   if (batchErr || !batch) {
-    console.error('[blog-batch] Failed to create batch:', batchErr?.message)
-    return NextResponse.json({ error: 'Failed to create batch' }, { status: 500 })
+    return internalError('blog-batch:create', batchErr ?? 'no batch row returned', 'Failed to create batch')
   }
 
   const { error: targetsError } = await insertBatchTargets(

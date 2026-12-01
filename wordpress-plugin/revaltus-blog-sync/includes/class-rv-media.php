@@ -322,7 +322,22 @@ class RV_Blog_Sync_Media {
 	}
 
 	/**
-	 * Download an image's bytes, with the bearer when the feed says so.
+	 * Whether $url is on the configured feed's host. The shared secret only
+	 * ever goes to Revaltus, whatever URL a feed entry names.
+	 *
+	 * @param string $url Image URL.
+	 * @return bool
+	 */
+	private static function is_feed_host( $url ) {
+		$settings  = get_option( RV_BLOG_SYNC_OPTION, array() );
+		$feed_host = isset( $settings['feed_url'] ) ? wp_parse_url( $settings['feed_url'], PHP_URL_HOST ) : null;
+		$host      = wp_parse_url( (string) $url, PHP_URL_HOST );
+		return is_string( $feed_host ) && '' !== $feed_host && is_string( $host ) && strtolower( $host ) === strtolower( $feed_host );
+	}
+
+	/**
+	 * Download an image's bytes, with the bearer when the feed says so (and
+	 * only to the feed's own host).
 	 *
 	 * Kept short (filterable) so a single slow image can't push a sync run past
 	 * the host's gateway timeout; the run's own budget checks between posts, and
@@ -335,7 +350,7 @@ class RV_Blog_Sync_Media {
 	private static function fetch( $image, $secret ) {
 		$timeout = (int) apply_filters( 'rv_blog_sync_image_timeout', 15 );
 		$args    = array( 'timeout' => $timeout );
-		if ( ! empty( $image['requires_auth'] ) && '' !== $secret ) {
+		if ( ! empty( $image['requires_auth'] ) && '' !== $secret && self::is_feed_host( $image['url'] ) ) {
 			$args['headers'] = array( 'Authorization' => 'Bearer ' . $secret );
 		}
 

@@ -15,9 +15,7 @@ export type EditNavItem = {
 
 export type Move = { from: string; to: string }
 
-export function slugify(input: string): string {
-  return input.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-}
+export { slugify } from '@/lib/content/sitemap-utils'
 
 // Last path segment of a root-relative url (`/a/b/c` → `c`, `/` → '').
 export function lastSegment(url: string): string {

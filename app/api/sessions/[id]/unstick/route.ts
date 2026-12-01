@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { UUID_RE } from '@/lib/validation/uuid'
@@ -27,8 +28,7 @@ export async function POST(
     .eq('id', id)
 
   if (writeErr) {
-    console.error('[unstick] write failed:', writeErr)
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    return internalError('unstick', writeErr, 'Update failed')
   }
 
   console.warn(`[unstick] session=${id} cleared_by=${auth.user.id}`)

@@ -1,5 +1,6 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireSessionAccess } from '@/lib/auth/access'
 import { checkRateLimit } from '@/lib/auth/rate-limit'
 import { readJsonBody } from '@/app/api/_json'
@@ -63,8 +64,7 @@ export async function POST(req: Request) {
     .createSignedUploadUrl(storagePath)
 
   if (error) {
-    console.error('[upload/presign]', error)
-    return NextResponse.json({ error: 'Failed to create upload URL' }, { status: 500 })
+    return internalError('upload/presign', error, 'Failed to create upload URL')
   }
 
   void assetCategory
