@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { readJsonBody } from '@/app/api/_json'
 import sharp from 'sharp'
 import { buildLogoPalette, NEUTRAL_PALETTE, pickLogoBrandColors, pickRasterBrandColors } from '@/lib/content/derive-palette'
 import { extractSvgColorWeights } from '@/lib/content/svg-colors'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type { PaletteData, PaletteSwatch } from '@/types/palette'
 
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     .download(logoAsset.storage_path)
 
   if (downloadError || !fileData) {
-    return NextResponse.json({ error: 'Failed to download logo' }, { status: 500 })
+    return internalError('palette/generate', downloadError ?? 'logo download returned no data', 'Failed to download logo')
   }
 
   const buffer = Buffer.from(await fileData.arrayBuffer())

@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { z } from 'zod'
 import { requireAuditorCapability, getAccessibleAuditScope } from '@/lib/auth/access'
 import { checkRateLimit } from '@/lib/auth/rate-limit'
@@ -68,8 +69,7 @@ export async function POST(req: Request) {
     .single()
 
   if (batchErr || !batch) {
-    console.error('[audit-batch] create failed:', batchErr?.message)
-    return NextResponse.json({ error: 'Failed to create batch' }, { status: 500 })
+    return internalError('audit-batch:create', batchErr ?? 'no batch row returned', 'Failed to create batch')
   }
 
   // Folders track the business: each queued run inherits its site's current
@@ -95,10 +95,9 @@ export async function POST(req: Request) {
   )
 
   if (runsErr) {
-    console.error('[audit-batch] failed to queue runs:', runsErr.message)
     // Roll the batch back so we never leave an empty running batch behind.
     await supabase.from('audit_batches').delete().eq('id', batch.id)
-    return NextResponse.json({ error: 'Failed to queue audits' }, { status: 500 })
+    return internalError('audit-batch:queue-runs', runsErr, 'Failed to queue audits')
   }
 
   after(async () => {
@@ -138,8 +137,7 @@ export async function GET() {
   const { data: batches, error } = await listQuery
 
   if (error) {
-    console.error('[audit-batch] list failed:', error.message)
-    return NextResponse.json({ error: 'Failed to list batches' }, { status: 500 })
+    return internalError('audit-batch:list', error, 'Failed to list batches')
   }
 
   const ids = (batches ?? []).map((b) => b.id)

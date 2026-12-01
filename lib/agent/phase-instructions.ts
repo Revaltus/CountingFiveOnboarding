@@ -1,5 +1,7 @@
 import type { Database } from '@/types/database'
 import type { AgentMode } from './system-prompt'
+import type { SessionSchema } from '@/types/session-schema'
+import { reconcileSitemapWithReviews } from '@/lib/content/sitemap-reconcile'
 
 // Narrowed: instructions only ever read schema_data (see system-prompt.ts).
 type Session = Pick<Database['public']['Tables']['sessions']['Row'], 'schema_data'>
@@ -126,7 +128,8 @@ function readReputation(session: Session): ReputationLike {
 }
 
 function readProposedSitemap(session: Session): ProposedSitemapItem[] {
-  return ((session.schema_data as { proposed_sitemap?: ProposedSitemapItem[] } | null)?.proposed_sitemap) ?? []
+  // Reconciled so the chat never presents a page dropped earlier in onboarding.
+  return reconcileSitemapWithReviews((session.schema_data ?? {}) as SessionSchema)
 }
 
 function readCurrentSitemap(session: Session): CurrentSitemapItem[] {
@@ -164,7 +167,7 @@ function sitemapDecisionsBlock(
     }
   }
 
-  return `\n\n${lines.join('\n')}\nCapture exceptions into _meta.sitemap_decisions: { skip_new_pages: [urls client doesn't want], keep_pages: [current URLs the client wants kept instead of consolidated], notes: "any free-text concerns" }. Default both arrays to [] when the client accepts the proposal as-is.`
+  return `\n\n${lines.join('\n')}\nCapture exceptions into _meta.sitemap_decisions: { skip_new_pages: [URL of EVERY page the client wants removed — new or existing, from anywhere in the conversation], keep_pages: [current URLs the client wants kept instead of consolidated], notes: "any free-text concerns" }. Default both arrays to [] when the client accepts the proposal as-is.`
 }
 
 function phase0Instructions(): string {
@@ -236,7 +239,7 @@ function phase3Instructions(session: Session, mode: AgentMode): string {
       return `PHASE 3 — MBP REVIEW, PART 1 (Practical info) — staff mode
 Present known data as a compact bulleted list / markdown table in ONE message:
 - Office location(s) — name, address, phone, fax, email, hours
-- Domain & hosting info
+- Domain info
 - Social channels (URL each)
 - Affiliations (✅ confirmed, ❓ unconfirmed)
 - Company LinkedIn URL (or "none on file")
@@ -245,7 +248,6 @@ Present known data as a compact bulleted list / markdown table in ONE message:
 Then, in the SAME message, ask for everything outstanding:
 - "Corrections? Additional locations / socials / affiliations?"
 - "Registrar username + PIN (skip if N/A)"
-- "Admin/technical contact name, phone, email"
 - "Redirect domains"
 - "LinkedIn URL (or 'none'); LinkedIn usefulness (low/med/high); LinkedIn roomForImprovement"
 - "GBP URL (or 'none'); GBP usefulness (low/med/high); GBP roomForImprovement"
@@ -254,7 +256,7 @@ Accept everything in any format. As soon as it lands, call update_session_data w
     }
     return `PHASE 3 — MBP REVIEW, PART 1 (Practical info)
 Present all of the following in one message:
-- Office locations, domain/hosting info, social media channels, professional affiliations
+- Office locations, domain info, social media channels, professional affiliations
 - The seeded company LinkedIn (culture.linkedIn.url) and Google Business Profile (business.googleBusinessProfile.url) — show the URL if seeded, or note "we couldn't confirm one" if null.
 Ask: "Does all of that look right? Any corrections?"
 Then in one bundled follow-up exchange collect:

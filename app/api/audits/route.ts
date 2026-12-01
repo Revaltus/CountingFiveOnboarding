@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { z } from 'zod'
 import { requireAuditorCapability, getAccessibleAuditScope } from '@/lib/auth/access'
 import { checkRateLimit } from '@/lib/auth/rate-limit'
@@ -73,8 +74,7 @@ export async function POST(req: Request) {
     .single()
 
   if (error || !data) {
-    console.error('[audits] create failed:', error)
-    return NextResponse.json({ error: 'Failed to create audit' }, { status: 500 })
+    return internalError('audits:create', error ?? 'no audit row returned', 'Failed to create audit')
   }
   return NextResponse.json({ id: data.id })
 }
@@ -107,8 +107,7 @@ export async function DELETE(req: Request) {
   const { data, error } = await query.select('id')
 
   if (error) {
-    console.error('[audits] bulk delete failed:', error)
-    return NextResponse.json({ error: 'Failed to delete audits' }, { status: 500 })
+    return internalError('audits:bulk-delete', error, 'Failed to delete audits')
   }
   return NextResponse.json({ deleted: data?.length ?? 0 })
 }
@@ -136,8 +135,7 @@ export async function GET(req: Request) {
   const { data, error } = await query
 
   if (error) {
-    console.error('[audits] list failed:', error)
-    return NextResponse.json({ error: 'Failed to list audits' }, { status: 500 })
+    return internalError('audits:list', error, 'Failed to list audits')
   }
   return NextResponse.json({ audits: data ?? [] })
 }

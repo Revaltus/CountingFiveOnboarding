@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireContentJobAccess } from '@/lib/auth/access'
 import { INDUSTRY_OPTIONS, isIndustry } from '@/lib/content/industries'
 import { inferSessionIndustry } from '@/lib/content/infer-industry'
 import type { SessionSchema } from '@/types/session-schema'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_SELECTIONS = 50
 const MAX_LIBRARY_ROWS = 300
 
@@ -41,8 +42,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!showAll) query = query.eq('industry', industry)
   const { data: batches, error } = await query
   if (error) {
-    console.error('[library] Failed to load blog_batches:', error.message)
-    return NextResponse.json({ error: 'Failed to load library content' }, { status: 500 })
+    return internalError('library:load', error, 'Failed to load library content')
   }
 
   const { data: selections } = await supabase
@@ -105,8 +105,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     ? await delQuery.not('batch_id', 'in', `(${validIds.join(',')})`)
     : await delQuery
   if (delErr) {
-    console.error('[library] Failed to prune selections:', delErr.message)
-    return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+    return internalError('library:prune', delErr, 'Failed to save selections')
   }
 
   if (validIds.length) {
@@ -122,8 +121,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         { onConflict: 'content_job_id,batch_id', ignoreDuplicates: true }
       )
     if (upErr) {
-      console.error('[library] Failed to upsert selections:', upErr.message)
-      return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+      return internalError('library:upsert', upErr, 'Failed to save selections')
     }
   }
 
@@ -134,8 +132,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .update({ library_reviewed_at: new Date().toISOString() })
     .eq('id', id)
   if (reviewErr) {
-    console.error('[library] Failed to stamp review:', reviewErr.message)
-    return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+    return internalError('library:stamp-review', reviewErr, 'Failed to save selections')
   }
 
   return NextResponse.json({ saved: validIds.length })

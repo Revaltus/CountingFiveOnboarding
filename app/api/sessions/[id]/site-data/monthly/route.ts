@@ -2,13 +2,13 @@ import { after, NextResponse } from 'next/server'
 import { isCronBearer } from '@/lib/auth/cron-bearer'
 import { captureMissingMonths } from '@/lib/site-data/run-monthly'
 import { gateSiteData } from '../_gate'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
 
 // Leaves ~30s of maxDuration for the last in-flight month + releasing the claim.
 const CAPTURE_BUDGET_MS = 260_000
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Capture every missing complete month for this client (resumable; the daily
 // cron calls it too). Dual path: the cron's bearer, or staff with access.

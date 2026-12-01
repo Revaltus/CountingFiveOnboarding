@@ -4,8 +4,7 @@ import { canPublish, getAccessibleSessionIds, getCurrentUser, getSiteOwnerSessio
 import EditorShell from '@/components/editor/EditorShell'
 import { readDraftLayoutPresets, readDraftTemplateVersion } from '@/lib/design/capabilities-read'
 import type { SessionSchema } from '@/types/session-schema'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export default async function EditPage({
   params,

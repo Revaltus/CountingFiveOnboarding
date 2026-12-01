@@ -101,7 +101,7 @@ describe('buildResultsLayer', () => {
     const clicks = l.audiences.search.headline!
     expect(clicks).toMatchObject({ id: 'gsc_clicks', value: 150, prior: 130, baselineAvg: 100, changePct: 50 })
     expect(clicks.series.map((s) => s.month)).toEqual(['2026-08', '2026-09', '2026-10', '2026-11'])
-    expect(l.baselineRange).toEqual({ from: '2025-08', to: '2026-07' })
+    expect(l.baselineRange).toEqual({ from: '2025-11', to: '2026-07' }) // only the months with data
   })
   it('inquiries have no baseline when the old site sent no events', () => {
     const inq = build().audiences.prospects.headline!

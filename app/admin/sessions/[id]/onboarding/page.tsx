@@ -102,7 +102,7 @@ export default async function OnboardingPage({
         <div className="border border-border-default rounded-xl overflow-hidden h-[calc(100vh-16rem)]">
           <ChatInterface
             sessionId={id}
-            initialSession={{ current_phase: session.current_phase }}
+            initialSession={{ current_phase: session.current_phase, status: session.status }}
             initialMessages={dbMessages ?? []}
             initialIsStaffMode
             viewerIsAdmin={isAdmin}
@@ -134,6 +134,8 @@ export default async function OnboardingPage({
           initialCallNotes={session.call_notes ?? ''}
           crawledPages={crawledPages(schema)}
           initialDirectives={schema.operator_directives ?? []}
+          initialDraft={schema._meta?.audit_review_draft ?? null}
+          reviewedAt={schema._meta?.audit_review?.reviewedAt ?? null}
         />
       </main>
     )

@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { validateLogoUpload } from '@/lib/assets/logo-upload'
 import { replaceSessionLogoRow } from '@/lib/assets/replace-session-logo'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Confirm step for a client logo that was uploaded DIRECTLY to Supabase Storage
 // via a presigned URL (so it bypasses Vercel's 4.5MB function-body cap). Given
@@ -64,8 +64,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .limit(1)
     .maybeSingle()
   if (existingErr) {
-    console.error('[logo] existing-asset check failed:', existingErr)
-    return NextResponse.json({ error: 'Could not verify upload' }, { status: 500 })
+    return internalError('logo:existing-check', existingErr, 'Could not verify upload')
   }
   if (existingAsset) {
     return NextResponse.json({ error: 'That file is already in use — upload the logo again' }, { status: 409 })
@@ -90,7 +89,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       .from('session-assets')
       .upload(storagePath, logo.buffer, { contentType: logo.mime, upsert: true })
     if (reuploadError) {
-      return NextResponse.json({ error: 'Failed to store sanitized logo' }, { status: 500 })
+      return internalError('logo:reupload', reuploadError, 'Failed to store sanitized logo')
     }
   }
 
@@ -101,8 +100,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     size: logo.buffer.length,
   })
   if (!replaced.ok) {
-    console.error('[logo] asset row replace failed:', replaced.error)
-    return NextResponse.json({ error: 'Failed to record logo asset' }, { status: 500 })
+    return internalError('logo:asset-replace', replaced.error, 'Failed to record logo asset')
   }
 
   const { data: signed } = await supabase.storage

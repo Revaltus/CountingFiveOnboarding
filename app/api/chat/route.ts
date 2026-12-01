@@ -21,11 +21,10 @@ import { NextResponse } from 'next/server'
 import type { Database } from '@/types/database'
 import type { GapItem } from '@/types/gap-item'
 import { updateSessionWithCas } from '@/lib/session/schema-cas'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 type Session = Database['public']['Tables']['sessions']['Row']
 type Supabase = ReturnType<typeof createServerClient>
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Per-phase input-token targets from CLAUDE.md, checked against ACTUAL usage in
 // onFinish (the request-time chars/4 estimate only catches the 5k hard ceiling).

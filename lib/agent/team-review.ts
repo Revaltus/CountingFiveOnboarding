@@ -1,4 +1,5 @@
 import type { SessionSchema } from '@/types/session-schema'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 // The operator's Audit Review team decision. `remove` = member names to mark
 // removed (→ teamDecision 'remove'); `add` = new members to append. `keep` is
@@ -66,12 +67,7 @@ export function applyTeamReview(
   const keptNames = team.filter((m) => m?.teamDecision !== 'remove' && m?.name).map((m) => m.name)
 
   next._meta = {
-    ...(next._meta ?? {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    }),
+    ...(next._meta ?? defaultMeta()),
     team_review: {
       reviewedAt,
       kept: keptNames,

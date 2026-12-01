@@ -599,6 +599,7 @@ export type Database = {
         Row: {
           articles_reviewed_at: string | null
           confirmed_sitemap: Json | null
+          draft_sitemap: Json | null
           created_at: string
           created_by: string | null
           design_tokens: Json | null
@@ -617,6 +618,7 @@ export type Database = {
         Insert: {
           articles_reviewed_at?: string | null
           confirmed_sitemap?: Json | null
+          draft_sitemap?: Json | null
           created_at?: string
           created_by?: string | null
           design_tokens?: Json | null
@@ -635,6 +637,7 @@ export type Database = {
         Update: {
           articles_reviewed_at?: string | null
           confirmed_sitemap?: Json | null
+          draft_sitemap?: Json | null
           created_at?: string
           created_by?: string | null
           design_tokens?: Json | null
@@ -2341,6 +2344,7 @@ export type Database = {
       }
       visibility_reports: {
         Row: {
+          auto_draft: boolean
           attempts: number
           audience_scores: Json | null
           completed_at: string | null
@@ -2369,6 +2373,7 @@ export type Database = {
           url: string
         }
         Insert: {
+          auto_draft?: boolean
           attempts?: number
           audience_scores?: Json | null
           completed_at?: string | null
@@ -2397,6 +2402,7 @@ export type Database = {
           url: string
         }
         Update: {
+          auto_draft?: boolean
           attempts?: number
           audience_scores?: Json | null
           completed_at?: string | null

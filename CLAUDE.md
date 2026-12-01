@@ -53,7 +53,7 @@ The `admins` table is the user table. As of migration 040 it uses a **capabiliti
 
 Authorization must verify the caller's `auth.uid()` exists in `admins` — a valid Supabase session means "logged in," not "authorized." RLS policies on every table also require admin-table membership; bypassing the app-level gate does not bypass RLS.
 
-Use the gates in `lib/auth/access.ts` (all return `{ ... } | NextResponse`, same convention as `requireAdmin()`):
+Use the gates in `lib/auth/access.ts` (all return `{ ... } | NextResponse`):
 - `requireAdminUser()` — admin-only (403s members). Use for user management, session creation (incl. audit `approve`/`draft-session`/`start-session`), and destructive/global routes.
 - `requireSessionAccess(sessionId)` — admins pass; otherwise requires a **content capability** (`manager`, `editor`, **or** `owner`, via `hasContentAccess()`) AND a `manager_clients` link to that session. Gates the whole draft editor (`/api/edit/*` via `resolveEditContext`) and all session-scoped content routes. The two live-mutating editor routes (`/api/edit/[id]/publish`, `/rollback`) additionally call `canPublish(user)` (admin, `manager`, or `owner`) to keep editors from pushing to live. The per-page AI editor (`/api/edit/[id]/chat`) is further limited to admins and Site Owners (`isSiteOwner`) — managers/editors don't get it.
 - `requireContentJobAccess(jobId)` — resolves the job's `session_id`, then requires the `manager` capability (content-job (re)generation can overwrite live content, so `editor` and `owner` are intentionally NOT admitted here).
@@ -61,7 +61,7 @@ Use the gates in `lib/auth/access.ts` (all return `{ ... } | NextResponse`, same
 - `requireAuditAccess(auditId)` — admins pass; otherwise requires the `auditor` capability AND ownership (`audit_runs.created_by === user.id`).
 - `getCurrentUser()` → `{ id, email, role, isAdmin, capabilities }`. Branch on `isAdmin` / `hasCapability(user, cap)` / `hasContentAccess(user)` / `canPublish(user)` / `isSiteOwner(user)`, not on `role` strings. `getAccessibleSessionIds(user)` (admins → `null` = all; content-capable member (manager, editor, or owner) → assigned ids; else `[]`) and `getAccessibleAuditScope(user)` (admins → `null`; else `{ createdBy }`) scope list/detail server components. A Site Owner's post-login landing and cross-site guards use `getSiteOwnerSessionId(user)` (their single assigned session).
 
-`requireAdmin()` in `lib/auth/require-admin.ts` is the legacy authenticate-and-check-membership gate (no role distinction); prefer the `access.ts` gates above for new code.
+The legacy `requireAdmin()` (`lib/auth/require-admin.ts`) was removed 2026-12-01; every route uses the `access.ts` gates.
 
 **Scoping is enforced in app code** (API routes use the service-role client, which bypasses RLS). `manager_clients` (migration 030) is the many-to-many grant of managers → sessions; auditor scope reuses `audit_runs.created_by` (no join table).
 

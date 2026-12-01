@@ -16,6 +16,7 @@ import {
   type CrawledPageRef,
 } from './directives'
 import { captureSnapshot } from './page-snapshot'
+import { asStr as str } from '@/lib/util/coerce'
 
 export interface InterpretResult {
   directives: OperatorDirective[]
@@ -24,7 +25,6 @@ export interface InterpretResult {
 
 type RawDirective = Record<string, unknown>
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 function validateRaw(parsed: unknown): RawDirective[] | null {
   const list = Array.isArray(parsed)

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAuthClient } from '@/lib/supabase/server'
 
-// Non-throwing companion to requireAdmin(): returns { isAdmin } so the chat UI
+// Non-throwing companion to the access.ts gates: returns { isAdmin } so the chat UI
 // can decide whether to render the staff-mode toggle without console-erroring
 // for every unauthenticated client session.
 export async function GET() {

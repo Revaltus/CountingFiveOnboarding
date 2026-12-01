@@ -66,10 +66,6 @@ export const OBJECT_SECTION_TEMPLATES: Record<string, ObjectTemplate> = {
     registrarUsername: '',
     registrarPin: '',
     registrarPasswordNote: '',
-    hostingProvider: '',
-    hostingContact: '',
-    hostingPhone: '',
-    hostingEmail: '',
     redirectDomains: [],
   },
   reputation: {

@@ -39,7 +39,12 @@ function failure(err: unknown, what: string): SourceResult {
   if (err instanceof GoogleApiError && (err.status === 401 || err.status === 403)) {
     return { status: 'no_access', detail: `${what}: access denied (${err.status})`, matched: null }
   }
-  if (err instanceof GoogleApiError || err instanceof BingApiError) return { status: 'error', detail: err.message, matched: null }
+  if (err instanceof GoogleApiError) {
+    // Google's own error text can name other properties/accounts; keep it in the logs.
+    console.warn(`[site-data] ${what} check:`, err.message)
+    return { status: 'error', detail: `${what}: Google API error (${err.status})`, matched: null }
+  }
+  if (err instanceof BingApiError) return { status: 'error', detail: err.message, matched: null }
   return { status: 'error', detail: `${what} check failed`, matched: null }
 }
 

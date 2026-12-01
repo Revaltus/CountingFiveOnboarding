@@ -7,12 +7,18 @@ import { reviewContentForMbpImpact } from '@/lib/mbp/impact-review'
 import { runResearchPipeline } from '@/lib/content/research-pipeline'
 import { assessContentReadiness } from '@/lib/content/content-readiness'
 import { normUrl } from '@/lib/content/sitemap-proposer'
+import { nextRemovedPages, reconcileSitemapWithReviews } from '@/lib/content/sitemap-reconcile'
+import { normalizeSitemapHierarchy, sitemapKey } from '@/lib/content/sitemap-hierarchy'
+import { updateSessionWithCas } from '@/lib/session/schema-cas'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
 import { toSitePath } from '@/lib/content/url-path'
 import { directiveBadgesFor, pipelineTreatmentFor, type PageDirectiveBadge } from '@/lib/content/directive-pipeline'
 import { normPath } from '@/lib/onboarding/directives'
 import type { SessionSchema } from '@/types/session-schema'
 import { asJson } from '@/lib/supabase/json-typed'
 import { DESIGN_SYSTEM_REQUIRED_FOR_SITEMAP, isDesignSystemLocked } from '@/lib/content/brand-gate'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 type SitemapPage = NonNullable<SessionSchema['proposed_sitemap']>[number]
 
@@ -20,6 +26,8 @@ export const runtime = 'nodejs'
 // POST runs the research pipeline in after(); it budgets against
 // RESEARCH_ROUTE_MAX_DURATION_MS and self-chains past it. Must match.
 export const maxDuration = 300
+
+const MAX_SITEMAP_PAGES = 200
 
 export async function GET(
   _req: Request,
@@ -33,7 +41,7 @@ export async function GET(
 
   const { data: job, error } = await supabase
     .from('content_jobs')
-    .select('session_id, confirmed_sitemap')
+    .select('session_id, phase, confirmed_sitemap, draft_sitemap')
     .eq('id', id)
     .single()
 
@@ -60,43 +68,51 @@ export async function GET(
     return out
   }
 
+  // In-progress edits (incl. edits after "unapprove sitemap") win while the job
+  // is still at the sitemap step.
+  const draft = job.phase <= 2 && Array.isArray(job.draft_sitemap) ? (job.draft_sitemap as SitemapPage[]) : null
+
   // Return confirmed sitemap if it exists, otherwise load proposed from session
-  if (job.confirmed_sitemap) {
+  if (job.confirmed_sitemap && !draft) {
     const confirmedPages = job.confirmed_sitemap as SitemapPage[]
     return NextResponse.json({ pages: confirmedPages, confirmed: true, directiveBadges: badgesFor(confirmedPages) })
   }
 
-  const proposed = schema.proposed_sitemap ?? []
+  // In-progress edits win over the proposal. Both are reconciled at read time so
+  // a service/industry dropped (or a page skipped) anywhere in onboarding after
+  // the proposal was made never resurfaces here.
+  const proposedKeys = new Set((schema.proposed_sitemap ?? []).map((p) => sitemapKey(p.url)))
+  const operatorAdded = new Set((draft ?? []).map((p) => sitemapKey(p.url)).filter((k) => !proposedKeys.has(k)))
+  const pages = reconcileSitemapWithReviews(schema, draft ?? schema.proposed_sitemap ?? [], operatorAdded)
 
   // Advisory content-readiness so the UI can warn (before confirm) that the
   // content-critical MBP fields are thin and the copy will come out generic.
   const readiness = assessContentReadiness(schema)
 
-  return NextResponse.json({ pages: proposed, confirmed: false, readiness, directiveBadges: badgesFor(proposed) })
+  return NextResponse.json({ pages, confirmed: false, draft: !!draft, readiness, directiveBadges: badgesFor(pages) })
 }
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id: _jobId } = await params
-  const authCheck = await requireContentJobAccess(_jobId)
-  if (authCheck instanceof NextResponse) return authCheck
-  const { id } = await params
-  const body = await readJsonBody<{ pages?: SitemapPage[] }>(req)
-  if (body instanceof NextResponse) return body
-  const { pages: rawPages } = body
-
-  // Validate
-  if (!rawPages || rawPages.length === 0) {
+// Validates, normalizes (clean root-relative URLs, parent-dictated nesting) and
+// dedups posted pages. Shared by the draft save and the confirm.
+function preparePages(rawPages: SitemapPage[] | undefined): SitemapPage[] | NextResponse {
+  if (!Array.isArray(rawPages) || rawPages.length === 0) {
     return NextResponse.json({ error: 'At least one page is required' }, { status: 400 })
   }
+  if (rawPages.length > MAX_SITEMAP_PAGES) {
+    return NextResponse.json({ error: `A sitemap can have at most ${MAX_SITEMAP_PAGES} pages` }, { status: 400 })
+  }
   for (const page of rawPages) {
-    if (!page.title?.trim() || !page.url?.trim()) {
+    if (typeof page?.title !== 'string' || typeof page?.url !== 'string' || !page.title.trim() || !page.url.trim()) {
       return NextResponse.json({ error: 'All pages must have a title and URL' }, { status: 400 })
     }
+    const optionalStrings = [page.parent, page.notes, page.movedFrom]
+    if (optionalStrings.some((v) => v !== undefined && typeof v !== 'string')) {
+      return NextResponse.json({ error: 'Page parent, notes and movedFrom must be text' }, { status: 400 })
+    }
+    if (page.title.length > 300 || page.url.length > 500 || [page.parent, page.movedFrom].some((v) => (v?.length ?? 0) > 500) || (page.notes?.length ?? 0) > 2000) {
+      return NextResponse.json({ error: 'A page field is too long' }, { status: 400 })
+    }
   }
-
   // Normalize every URL to a clean root-relative path FIRST, then dedup on the
   // normalized key. An absolute URL (/https://host/x) and its path (/x) hash to
   // different normUrl keys, so normalizing before dedup also collapses those.
@@ -112,12 +128,93 @@ export async function POST(
   // introduce when hand-editing the sitemap) would create duplicate outline
   // rows and make generateOutlineForPage's .single() research lookup throw.
   const seen = new Set<string>()
-  const pages = rawPages.map(normalizePage).filter((p) => {
+  const deduped = rawPages.map(normalizePage).filter((p) => {
     const key = normUrl(p.url)
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
+  return normalizeSitemapHierarchy(deduped)
+}
+
+// Remember pages the operator removed so a later "Regenerate with AI" or
+// read-time reconcile can't bring them back.
+async function recordRemovedPages(
+  supabase: SupabaseClient<Database>,
+  sessionId: string,
+  base: SitemapPage[],
+  next: SitemapPage[],
+): Promise<void> {
+  await updateSessionWithCas(supabase, sessionId, (row) => {
+    const schema = (row.schema_data ?? {}) as SessionSchema
+    const prev = schema._meta?.removed_pages ?? []
+    const removed = nextRemovedPages(prev, base, next)
+    if (removed.length === prev.length && removed.every((u) => prev.includes(u))) return { skip: true, result: undefined }
+    const meta = schema._meta ?? defaultMeta()
+    return { update: { schema_data: asJson({ ...schema, _meta: { ...meta, removed_pages: removed } }) }, result: undefined }
+  })
+}
+
+// Autosave the operator's in-progress edits without confirming: no phase change
+// and no pipeline rows are touched.
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params
+  const auth = await requireContentJobAccess(id)
+  if (auth instanceof NextResponse) return auth
+  const body = await readJsonBody<{ pages?: SitemapPage[] }>(req)
+  if (body instanceof NextResponse) return body
+  const pages = preparePages(body.pages)
+  if (pages instanceof NextResponse) return pages
+
+  const supabase = createServerClient()
+  const { data: job } = await supabase
+    .from('content_jobs')
+    .select('phase, session_id, confirmed_sitemap, draft_sitemap')
+    .eq('id', id)
+    .single()
+  if (!job) return NextResponse.json({ error: 'Content job not found' }, { status: 404 })
+  if (job.phase > 2) {
+    return NextResponse.json({ error: 'The sitemap is already confirmed.' }, { status: 409 })
+  }
+
+  const { data: session } = await supabase.from('sessions').select('schema_data').eq('id', job.session_id).single()
+  const schema = (session?.schema_data ?? {}) as SessionSchema
+  const base = Array.isArray(job.draft_sitemap)
+    ? (job.draft_sitemap as SitemapPage[])
+    : Array.isArray(job.confirmed_sitemap)
+      ? (job.confirmed_sitemap as SitemapPage[])
+      : reconcileSitemapWithReviews(schema)
+
+  const { error: saveErr } = await supabase
+    .from('content_jobs')
+    .update({ draft_sitemap: asJson(pages) })
+    .eq('id', id)
+    .lte('phase', 2)
+  if (saveErr) return internalError('sitemap:draft', saveErr, "Couldn't save your sitemap edits")
+
+  try {
+    await recordRemovedPages(supabase, job.session_id, base, pages)
+  } catch (err) {
+    return internalError('sitemap:draft-removed', err, "Couldn't save your sitemap edits")
+  }
+  return NextResponse.json({ success: true, pages })
+}
+
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id: _jobId } = await params
+  const authCheck = await requireContentJobAccess(_jobId)
+  if (authCheck instanceof NextResponse) return authCheck
+  const { id } = await params
+  const body = await readJsonBody<{ pages?: SitemapPage[] }>(req)
+  if (body instanceof NextResponse) return body
+  const pages = preparePages(body.pages)
+  if (pages instanceof NextResponse) return pages
 
   const supabase = createServerClient()
 
@@ -128,7 +225,7 @@ export async function POST(
   // simultaneous confirms both pass a read-check, but only one flips the job.
   const { data: jobRow } = await supabase
     .from('content_jobs')
-    .select('phase, updated_at, palette, design_tokens, session_id')
+    .select('phase, updated_at, palette, design_tokens, session_id, draft_sitemap')
     .eq('id', id)
     .single()
   if (!jobRow) return NextResponse.json({ error: 'Content job not found' }, { status: 404 })
@@ -151,6 +248,7 @@ export async function POST(
     .from('content_jobs')
     .update({
       confirmed_sitemap: asJson(pages),
+      draft_sitemap: null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -172,8 +270,7 @@ export async function POST(
   ])
   const deleteErr = deletes.find((d) => d.error)?.error
   if (deleteErr) {
-    console.error('[sitemap] Clearing previous pipeline rows failed:', deleteErr)
-    return NextResponse.json({ error: 'Failed to clear previous pipeline rows; retry' }, { status: 500 })
+    return internalError('sitemap:clear-rows', deleteErr, 'Failed to clear previous pipeline rows; retry')
   }
 
   // Seed research_results, page_outlines, generated_pages for each page.
@@ -190,6 +287,13 @@ export async function POST(
     .eq('id', jobRow.session_id)
     .maybeSingle()
   const sessionSchema = (sessionRow?.schema_data ?? {}) as SessionSchema
+  // Non-fatal: the confirm stands even if the removal bookkeeping fails.
+  const confirmBase = Array.isArray(jobRow.draft_sitemap)
+    ? (jobRow.draft_sitemap as SitemapPage[])
+    : reconcileSitemapWithReviews(sessionSchema)
+  await recordRemovedPages(supabase, jobRow.session_id, confirmBase, pages).catch((err) =>
+    console.warn('[sitemap] recording removed pages failed:', err instanceof Error ? err.message : err),
+  )
   const outlineRows = seedRows.map(r => ({ ...r, ...pipelineTreatmentFor(sessionSchema, r.page_url) }))
 
   const [r1, r2, r3] = await Promise.all([

@@ -26,7 +26,7 @@ export interface SearchRow {
 export interface GscBaseline {
   property: string
   window: DateWindow
-  totals: { clicks: number; impressions: number }
+  totals: { clicks: number; impressions: number } | null
   daily: Array<{ date: string } & SearchRow>
   months: Array<{ month: string; pages: Array<{ page: string } & SearchRow> }>
   topQueries: Array<{ query: string } & SearchRow>
@@ -65,7 +65,7 @@ export interface Ga4Baseline {
 export interface BingBaseline {
   siteUrl: string
   window: DateWindow
-  totals: { clicks: number; impressions: number }
+  totals: { clicks: number; impressions: number } | null
   daily: Array<{ date: string; clicks: number; impressions: number }>
   queries: Array<{ query: string; clicks: number; impressions: number; avgPosition: number }>
   pages: Array<{ page: string; clicks: number; impressions: number }>

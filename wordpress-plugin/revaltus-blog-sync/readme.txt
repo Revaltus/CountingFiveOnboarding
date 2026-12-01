@@ -3,7 +3,7 @@ Contributors: revaltus
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 
 One-way pull of published blog posts from a Revaltus feed into WordPress.
@@ -85,6 +85,12 @@ WordPress (Divi) site PULL those published posts in on a schedule.
   and category term meta `_rv_category_id` / `_rv_adopted`, are left in place.
 
 == Changelog ==
+
+= 1.5.1 =
+* If a category can't be created in WordPress during a sync, the post keeps
+  its current categories instead of losing them; the next sync retries.
+* The sync secret is only sent when downloading images from the Revaltus feed
+  host itself.
 
 = 1.5.0 =
 * Blog categories set in Revaltus now sync: they are created, renamed and

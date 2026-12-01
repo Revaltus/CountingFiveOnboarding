@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireAdminUser } from '@/lib/auth/access'
 import { readJsonBody } from '@/app/api/_json'
@@ -68,8 +69,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[rename] write failed:', err)
-    return NextResponse.json({ error: "Couldn't rename the session" }, { status: 500 })
+    return internalError('rename', err, "Couldn't rename the session")
   }
   const domainChanged = !!newUrl && newHost !== oldHost
 

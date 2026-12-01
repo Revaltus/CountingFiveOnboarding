@@ -3,10 +3,9 @@ import { internalError } from '@/lib/api/errors'
 import { requireAdminUser, getCurrentUser, getAccessibleSessionIds, hasCapability } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { isContentType } from '@/lib/content/content-types'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface PatchBody {
   contentType?: string
@@ -109,8 +108,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { data, error } = await supabase.from('blog_batches').delete().eq('id', id).select('id')
 
   if (error) {
-    console.error('[blog-batch] delete failed:', error.message)
-    return NextResponse.json({ error: 'Failed to delete batch' }, { status: 500 })
+    return internalError('blog-batch:delete', error, 'Failed to delete batch')
   }
   if (!data?.length) {
     return NextResponse.json({ error: 'Batch not found' }, { status: 404 })

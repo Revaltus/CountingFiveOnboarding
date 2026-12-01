@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
 import { requireAuditBatchAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type RunHealth = 'done' | 'warning' | 'error' | 'running' | 'queued'
 // Machine-readable classification so the UI can attach targeted troubleshooting

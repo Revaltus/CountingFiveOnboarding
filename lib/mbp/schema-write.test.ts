@@ -209,3 +209,12 @@ describe('outOfRangeIndexPath', () => {
     expect(outOfRangeIndexPath({}, 'niches[3].name')).toBeNull()
   })
 })
+
+describe('preserveAppendOnlyMarkers — chat page removals', () => {
+  it('keeps earlier skip_new_pages when a later write resends a shorter list', () => {
+    const before = { _meta: { sitemap_decisions: { skip_new_pages: ['/a', '/b'] } } }
+    const merged = { _meta: { sitemap_decisions: { skip_new_pages: ['/c'], notes: '' } } }
+    preserveAppendOnlyMarkers(before, merged)
+    expect(merged._meta.sitemap_decisions.skip_new_pages).toEqual(['/a', '/b', '/c'])
+  })
+})

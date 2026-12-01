@@ -77,6 +77,7 @@ export async function lookupPlace(
       businessStatus: place.businessStatus ?? null,
       categories: dedup(categories).slice(0, 6),
       hoursListed: !!place.regularOpeningHours?.periods?.length,
+      weekdayHours: (place.regularOpeningHours?.weekdayDescriptions ?? []).filter((d) => typeof d === 'string'),
       mapsUri: place.googleMapsUri ?? null,
     }
   } catch {

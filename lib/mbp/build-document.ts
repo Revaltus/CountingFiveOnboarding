@@ -154,6 +154,14 @@ function withSectionDefaults(
   return { ...template, ...(data ?? {}) }
 }
 
+// Retired 2026-12-01: older sessions still carry these in schema_data.technical.
+const RETIRED_TECHNICAL_KEYS = ['adminContact', 'hostingProvider', 'hostingContact', 'hostingPhone', 'hostingEmail']
+
+function withoutRetiredTechnical(data: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!data) return data
+  return Object.fromEntries(Object.entries(data).filter(([k]) => !RETIRED_TECHNICAL_KEYS.includes(k)))
+}
+
 export function buildMbpDocument(
   schema: SessionSchema,
   confirmedSitemap?: SitemapEntry[] | null,
@@ -190,7 +198,7 @@ export function buildMbpDocument(
     obj('brand', 'Brand & Tone', schema.brand as Record<string, unknown> | undefined),
     obj('content_direction', 'Content Direction', schema.content_direction as Record<string, unknown> | undefined),
     obj('culture', 'Culture', schema.culture as Record<string, unknown> | undefined),
-    obj('technical', 'Technical', schema.technical as Record<string, unknown> | undefined),
+    obj('technical', 'Technical', withoutRetiredTechnical(schema.technical as Record<string, unknown> | undefined)),
     arraySection('locations', 'Locations', schema.locations, l => l.name || l.city || '', prov),
     arraySection('team', 'Team', schema.team, t => t.name || '', prov),
     arraySection('services', serviceTitle, schema.services, s => (s.status === 'dropped' ? `${s.name || ''} (DROPPED)` : s.name || ''), prov),

@@ -6,11 +6,11 @@ import { internalError } from '@/lib/api/errors'
 import { readJsonBody } from '@/app/api/_json'
 import { interpretDirectives } from '@/lib/onboarding/interpret-directives'
 import type { OperatorDirective, SessionSchema } from '@/types/session-schema'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_NOTES = 20000
 const MAX_PER_HOUR = 30
 

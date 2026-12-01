@@ -87,7 +87,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .update({ preview_url: next, updated_at: new Date().toISOString() })
     .eq('id', ctx.jobId)
   if (error) {
-    return NextResponse.json({ error: 'Failed to save the preview URL.' }, { status: 500 })
+    return internalError('theme/preview-url', error, 'Failed to save the preview URL.')
   }
 
   // Cleared → re-resolve the default (the verified Vercel address when there

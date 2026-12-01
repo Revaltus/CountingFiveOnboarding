@@ -1,16 +1,17 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireSessionAccess } from '@/lib/auth/access'
 import { checkRateLimit } from '@/lib/auth/rate-limit'
 import { readJsonBody } from '@/app/api/_json'
 import { sanitizeUploadFileName } from '../_filename'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 // image/svg+xml is allowed here so the admin logo flow can presign an SVG; the
 // bytes are validated/sanitized at its own confirm step (the generic
 // /api/upload/confirm still rejects SVG via magic-byte checks).
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/tiff', 'application/pdf', 'image/svg+xml']
 const MAX_BYTES = 300 * 1024 * 1024
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(req: Request) {
   const body = await readJsonBody<{
@@ -63,8 +64,7 @@ export async function POST(req: Request) {
     .createSignedUploadUrl(storagePath)
 
   if (error) {
-    console.error('[upload/presign]', error)
-    return NextResponse.json({ error: 'Failed to create upload URL' }, { status: 500 })
+    return internalError('upload/presign', error, 'Failed to create upload URL')
   }
 
   void assetCategory

@@ -16,6 +16,9 @@ import { suggestAuditTreatments } from './suggest-audit-treatments'
 import type { GapItem } from '@/types/gap-item'
 import type { SessionSchema } from '@/types/session-schema'
 import type { AuditResult, BusinessSignals } from '@/types/audit-result'
+import { hoursLinesToRecord, openingHoursToRecord, phoneKey } from '@/lib/audit/contact-hours'
+import { defaultMeta } from '@/lib/session/default-meta'
+import { asStr, asStrArr, asObjArr } from '@/lib/util/coerce'
 
 export interface DraftCoverage {
   pagesCrawled: number
@@ -56,7 +59,9 @@ interface DraftModel {
     state?: string
     zip?: string
     phone?: string
+    fax?: string
     email?: string
+    hours?: Array<{ days?: string; hours?: string }>
   }>
   team?: Array<{ name?: string; title?: string; bio?: string }>
   culture?: { socialMediaChannels?: string[] }
@@ -69,11 +74,6 @@ interface DraftModel {
   }
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean) : []
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 // A Google Business Profile / Maps listing URL, if one is among the site's
 // social/outbound links. Feeds the location's schema.org `sameAs` for local pack.
@@ -106,6 +106,8 @@ function buildPrompt(corpus: CorpusPage[], signals: BusinessSignals | undefined)
     ? `Structured data already extracted from the site (trust these where present):
 - Organization name: ${signals.organizationName ?? '(none)'}
 - Phones: ${signals.phones.join(', ') || '(none)'}
+- Fax: ${signals.faxes?.join(', ') || '(none)'}
+- Hours: ${signals.hours?.join(' | ') || '(none)'}
 - Emails: ${signals.emails.join(', ') || '(none)'}
 - Addresses: ${signals.addresses.join(' | ') || '(none)'}
 - Social links: ${signals.socialLinks.join(', ') || '(none)'}
@@ -123,13 +125,14 @@ Return a JSON object with this exact shape (omit fields/arrays you can't fill):
   "business": { "name": string, "tagline": string, "customerDescription": string, "differentiators": string, "idealClients": string[], "serviceAreas": [ { "city": string, "county": string, "state": string } ] },
   "services": [ { "name": string, "description": string, "offerings": string[] } ],
   "niches": [ { "name": string, "description": string } ],
-  "locations": [ { "name": string, "street": string, "city": string, "state": string, "zip": string, "phone": string, "email": string } ],
+  "locations": [ { "name": string, "street": string, "city": string, "state": string, "zip": string, "phone": string, "fax": string, "email": string, "hours": [ { "days": string, "hours": string } ] } ],
   "team": [ { "name": string, "title": string, "bio": string } ],
   "culture": { "socialMediaChannels": string[] },
   "brand": { "currentTone": string, "toneAdjectives": string[] },
   "pricing": { "pageUrl": string, "strategy": "calculator"|"tiers"|"flat"|"mixed", "tiers": [ { "name": string, "price": string, "features": string[] } ], "rates": [ { "service": string, "rate": string } ] }
 }
 - "niches" = the industries/client types the firm serves.
+- "locations[].fax" / "hours" = only when the site states them (e.g. footer or contact page). "hours" rows read like { "days": "Monday – Friday", "hours": "8:00 am – 5:00 pm" }.
 - "serviceAreas" = specific cities/counties the site says the firm serves (e.g. an "Areas We Serve" section); omit if none stated.
 - "brand.currentTone" / "toneAdjectives" = how the site's copy actually reads (e.g. "formal", "approachable").
 - "pricing" = ONLY if the site actually shows pricing. "strategy": "tiers" for plan cards, "calculator" for an interactive estimator, "flat" for fixed per-service rates, "mixed" for a combination. Capture concrete tier names/prices/features and any per-service rates verbatim. Omit "pricing" entirely if no pricing is shown.
@@ -162,7 +165,8 @@ export function validateDraftModel(parsed: unknown): DraftModel | null {
     niches: asObjArr(p.niches).map((n) => ({ name: asStr(n.name), description: asStr(n.description) })),
     locations: asObjArr(p.locations).map((l) => ({
       name: asStr(l.name), street: asStr(l.street), city: asStr(l.city), state: asStr(l.state),
-      zip: asStr(l.zip), phone: asStr(l.phone), email: asStr(l.email),
+      zip: asStr(l.zip), phone: asStr(l.phone), fax: asStr(l.fax), email: asStr(l.email),
+      hours: asObjArr(l.hours).map((h) => ({ days: asStr(h.days), hours: asStr(h.hours) })).filter((h) => h.days && h.hours),
     })),
     team: asObjArr(p.team).map((t) => ({ name: asStr(t.name), title: asStr(t.title), bio: asStr(t.bio) })),
     culture: { socialMediaChannels: asStrArr(c.socialMediaChannels) },
@@ -195,6 +199,20 @@ function coercePricing(v: unknown): Pick<DraftModel, 'pricing'> {
   if (tiers.length) pricing.tiers = tiers
   if (rates.length) pricing.rates = rates
   return { pricing }
+}
+
+// The primary office falls back to deterministic signals: JSON-LD/labelled fax,
+// JSON-LD opening hours, then hours lines found in the page text.
+function applySignalContactFallbacks(locations: NonNullable<SessionSchema['locations']>, signals: BusinessSignals | undefined): void {
+  const primary = locations[0]
+  if (!primary || !signals) return
+  const fax = signals.faxes?.find((f) => phoneKey(f) !== phoneKey(primary.phone))
+  if (!primary.fax && fax) primary.fax = fax
+  if (signals.openingHours?.length) {
+    primary.openingHours = signals.openingHours
+    if (!Object.keys(primary.hours).length) primary.hours = openingHoursToRecord(signals.openingHours)
+  }
+  if (!Object.keys(primary.hours).length && signals.hours?.length) primary.hours = hoursLinesToRecord(signals.hours)
 }
 
 function mapToSchema(
@@ -239,8 +257,10 @@ function mapToSchema(
     .filter((l) => l.name || l.street || l.city)
     .map((l) => ({
       name: l.name ?? '', street: l.street ?? '', line2: '', city: l.city ?? '', state: l.state ?? '',
-      zip: l.zip ?? '', phone: l.phone ?? '', fax: '', email: l.email ?? '', hours: {},
+      zip: l.zip ?? '', phone: l.phone ?? '', fax: l.fax ?? '', email: l.email ?? '',
+      hours: Object.fromEntries((l.hours ?? []).map((h) => [h.days!, h.hours!])),
     }))
+  applySignalContactFallbacks(schema.locations, signals)
 
   // Attach a detected GBP listing to the primary office so the LocalBusiness
   // schema can express it as `sameAs` (local-pack identity signal).
@@ -267,12 +287,7 @@ function mapToSchema(
   // The rep can still override in Phase 4.
   const pricing = model.pricing
   if (pricing && (pricing.pageUrl || pricing.strategy || pricing.tiers?.length || pricing.rates?.length)) {
-    const meta = (schema._meta ??= {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    })
+    const meta = (schema._meta ??= defaultMeta())
     meta.audit_context ??= {}
     meta.audit_context.pricing = {
       ...(pricing.pageUrl ? { pageUrl: pricing.pageUrl } : {}),
@@ -403,12 +418,7 @@ export async function draftSessionFromAudit(
   } else {
     const suggestions = suggestionsOutcome.value
     if (suggestions) {
-      const meta = (schema._meta ??= {
-        phase3_completed_chunks: [],
-        phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-        phase4_flagged_for_followup: [],
-        admin_overrides: {},
-      })
+      const meta = (schema._meta ??= defaultMeta())
       meta.audit_suggestions = suggestions
     }
   }

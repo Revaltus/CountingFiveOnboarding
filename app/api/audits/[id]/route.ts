@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireAuditAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 
@@ -29,8 +30,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { data, error } = await supabase.from('audit_runs').delete().eq('id', id).select('id')
 
   if (error) {
-    console.error('[audits] delete failed:', error)
-    return NextResponse.json({ error: 'Failed to delete audit' }, { status: 500 })
+    return internalError('audits:delete', error, 'Failed to delete audit')
   }
   if (!data?.length) {
     return NextResponse.json({ error: 'Audit not found' }, { status: 404 })

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { applyNotesExtraction } from '@/lib/session-draft/apply-notes-extraction'
 import { SessionNotFoundError } from '@/lib/session/schema-cas'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // POST /api/sessions/[id]/extract-notes — parse the rep's call notes into the
 // profile (non-destructive: only blank fields are filled) and recompute gaps.
@@ -52,8 +52,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[extract-notes] write failed:', err)
-    return NextResponse.json({ error: 'Save failed' }, { status: 500 })
+    return internalError('extract-notes', err, 'Save failed')
   }
 
   if (!applied) {

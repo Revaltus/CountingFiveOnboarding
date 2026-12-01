@@ -7,10 +7,9 @@ import { searchPexels, downloadPexelsImage } from '@/lib/content/pexels-fetcher'
 import { deriveImageStyleSuffix } from '@/lib/content/visual-style-derivation'
 import type { SessionSchema } from '@/types/session-schema'
 import type { PaletteData } from '@/types/palette'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Regenerate a stock-photo asset for a session.

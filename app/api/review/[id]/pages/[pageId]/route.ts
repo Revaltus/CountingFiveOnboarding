@@ -5,8 +5,7 @@ import { checkRateLimit } from '@/lib/auth/rate-limit'
 import { readJsonBody } from '@/app/api/_json'
 import { fenceQaForHumanEdit } from '@/lib/content/qa/fence'
 import type { SessionSchema } from '@/types/session-schema'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 // Public GET endpoint for client review. No admin auth required.
 // Only returns pages that are flagged for client review.

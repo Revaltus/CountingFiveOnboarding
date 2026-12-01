@@ -166,6 +166,34 @@ describe('draftSessionFromAudit', () => {
     expect(coverage.contentPlan.pagesFound).toBe(2)
   })
 
+  it('fills primary-office fax and hours from signals when the model omits them', async () => {
+    mockGen.mockResolvedValue(MODEL)
+    const base = auditResult()
+    const { schema } = await draftSessionFromAudit(auditResult({
+      business_signals: {
+        ...base.business_signals!,
+        faxes: ['(555) 123-9999'],
+        openingHours: [{ dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:00', closes: '17:00' }],
+      },
+    }))
+    expect(schema.locations?.[0].fax).toBe('(555) 123-9999')
+    expect(schema.locations?.[0].hours).toEqual({ 'Monday – Friday': '8 am – 5 pm' })
+    expect(schema.locations?.[0].openingHours).toHaveLength(1)
+  })
+
+  it('keeps model-supplied fax and hours over signal fallbacks', async () => {
+    mockGen.mockResolvedValue({
+      ...MODEL,
+      locations: [{ ...MODEL.locations[0], fax: '555-000-1111', hours: [{ days: 'Mon–Thu', hours: '9–6' }] }],
+    })
+    const base = auditResult()
+    const { schema } = await draftSessionFromAudit(auditResult({
+      business_signals: { ...base.business_signals!, faxes: ['(555) 123-9999'], hours: ['Friday: 9 am – 1 pm'] },
+    }))
+    expect(schema.locations?.[0].fax).toBe('555-000-1111')
+    expect(schema.locations?.[0].hours).toEqual({ 'Mon–Thu': '9–6' })
+  })
+
   it('carries audit intelligence into the seed (rewriteDirection + _meta.audit_context)', async () => {
     mockGen.mockResolvedValue(MODEL)
     const withIntel = auditResult({
@@ -182,7 +210,6 @@ describe('draftSessionFromAudit', () => {
     })
     const { schema } = await draftSessionFromAudit(withIntel)
     expect(schema.services?.find((s) => s.name === 'Tax Planning')?.rewriteDirection).toBe('Lead with proactive strategy.')
-    expect(schema.technical?.hostingProvider).toBe('WP Engine')
     expect(schema._meta?.audit_context?.techStack?.cms).toBe('WordPress')
     expect(schema._meta?.audit_context?.domain?.ageYears).toBe(18)
   })

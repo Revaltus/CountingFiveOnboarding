@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireAdminUser } from '@/lib/auth/access'
 import { resolveRepo } from '@/lib/github/app-client'
@@ -86,7 +87,7 @@ export async function PATCH(
     .single()
 
   if (error || !data) {
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    return internalError('github-repo', error ?? 'no row returned', 'Update failed')
   }
   return NextResponse.json({ id: data.id, githubRepo: data.github_repo })
 }

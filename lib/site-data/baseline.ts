@@ -5,6 +5,7 @@ import { AI_CHANNEL_REGEX } from '@/lib/content/measurement-constants'
 import { queryAll, type GscQueryFn, type GscRow } from './gsc'
 import { dim, met, type Ga4ReportFn } from './ga4'
 import { parseBingDate, type BingCallFn } from './bing'
+import { GoogleApiError } from './google-auth'
 import type {
   BingBaseline,
   DateWindow,
@@ -111,7 +112,10 @@ export async function section<T>(
   try {
     return await fn()
   } catch (err) {
-    unavailable.push({ section: name, reason: err instanceof Error ? err.message.slice(0, 200) : 'failed' })
+    // Google's error text can name other properties; the stored reason is shown to staff.
+    if (err instanceof GoogleApiError) console.warn(`[site-data] section ${name}:`, err.message)
+    const reason = err instanceof GoogleApiError ? `Google API error (${err.status})` : err instanceof Error ? err.message.slice(0, 200) : 'failed'
+    unavailable.push({ section: name, reason })
     return fallback
   }
 }
@@ -180,9 +184,14 @@ export async function buildGscBaseline(args: {
   )
 
   const totalsRow = await section('totals', unavailable, async () => (await query({ ...base, dimensions: [] }))[0], undefined)
+  // Never estimate: with both the totals query and the daily rows failed there
+  // is no number to store, not a zero.
+  const dailyFailed = unavailable.some((u) => u.section === 'daily')
   const totals = totalsRow
     ? { clicks: totalsRow.clicks, impressions: totalsRow.impressions }
-    : { clicks: daily.reduce((s, d) => s + d.clicks, 0), impressions: daily.reduce((s, d) => s + d.impressions, 0) }
+    : dailyFailed
+      ? null
+      : { clicks: daily.reduce((s, d) => s + d.clicks, 0), impressions: daily.reduce((s, d) => s + d.impressions, 0) }
 
   const terms = brandTerms(args.firmName, args.apexes)
   const brand = terms.length
@@ -203,8 +212,8 @@ export async function buildGscBaseline(args: {
             terms,
             clicks,
             impressions,
-            otherClicks: Math.max(0, totals.clicks - clicks),
-            otherImpressions: Math.max(0, totals.impressions - impressions),
+            otherClicks: totals ? Math.max(0, totals.clicks - clicks) : 0,
+            otherImpressions: totals ? Math.max(0, totals.impressions - impressions) : 0,
           }
         },
         null
@@ -463,7 +472,9 @@ export async function buildBingBaseline(args: { siteUrl: string; call: BingCallF
     data: {
       siteUrl,
       window,
-      totals: { clicks: daily.reduce((s, d) => s + d.clicks, 0), impressions: daily.reduce((s, d) => s + d.impressions, 0) },
+      totals: unavailable.some((u) => u.section === 'daily')
+        ? null
+        : { clicks: daily.reduce((s, d) => s + d.clicks, 0), impressions: daily.reduce((s, d) => s + d.impressions, 0) },
       daily,
       queries,
       pages,

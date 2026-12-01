@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { resolveSite, verifyBearer } from '@/lib/wordpress/sites'
 import { AssetTooLargeError, isAllowedAssetPath, readRepoAsset } from '@/lib/wordpress/assets'
 import { FileNotFoundError } from '@/lib/github/repo-files'
@@ -57,7 +58,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ site: st
     }
     // Log the real cause; return a generic message (this endpoint is called by
     // external WordPress hosts — never echo internal/GitHub error detail).
-    console.error('[wp-feed/asset] failed', err)
-    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    return internalError('wp-feed/asset', err, 'Internal error')
   }
 }

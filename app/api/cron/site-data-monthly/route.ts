@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { normalizeDomain } from '@/lib/audit/index'
 import { requireCronBearer } from '@/lib/auth/cron-bearer'
 import { AUTO_DRAFT_FROM_DAY, draftDecision, rescueRun, type ExistingReport } from '@/lib/site-data/auto-draft'
@@ -25,8 +26,7 @@ export async function GET(req: Request) {
     .select('session_id, gsc_status, ga4_status, bing_status, launch_date')
     .or('gsc_status.eq.ok,ga4_status.eq.ok,bing_status.eq.ok')
   if (error) {
-    console.error('[cron/site-data-monthly] load connections failed:', error.message)
-    return NextResponse.json({ error: 'Could not load connections' }, { status: 500 })
+    return internalError('cron/site-data-monthly:load-connections', error, 'Could not load connections')
   }
 
   let captures = 0
@@ -69,9 +69,11 @@ export async function GET(req: Request) {
         const url = sess!.live_site_url!
         const { data: row, error: insErr } = await supabase
           .from('visibility_reports')
-          .insert({ session_id: c.session_id, url, domain: normalizeDomain(url), is_live_domain: isLiveHost(url), period_month: `${month}-01` })
+          .insert({ session_id: c.session_id, url, domain: normalizeDomain(url), is_live_domain: isLiveHost(url), period_month: `${month}-01`, auto_draft: true })
           .select('id')
           .single()
+        // 23505: an overlapping invocation already drafted this month.
+        if (insErr?.code === '23505') continue
         if (insErr || !row) throw new Error(insErr?.message ?? 'insert failed')
         drafted.push(c.session_id)
         // If this fails the row stays queued; tomorrow's run re-triggers it (rescueRun).

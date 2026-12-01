@@ -12,13 +12,11 @@ import { activeNiches } from '@/lib/content/active-niches'
 import { activeServices } from '@/lib/content/active-services'
 import type { SessionSchema } from '@/types/session-schema'
 import type { AuditIntelligence } from '@/types/audit-result'
+import { asStr, asObjArr } from '@/lib/util/coerce'
 
 export type AuditSuggestions = NonNullable<NonNullable<SessionSchema['_meta']>['audit_suggestions']>
 
 const norm = (s: string): string => s.trim().toLowerCase()
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 const TREATMENTS = ['page', 'block', 'exclude'] as const
 const CONFIDENCES = ['high', 'medium', 'low'] as const

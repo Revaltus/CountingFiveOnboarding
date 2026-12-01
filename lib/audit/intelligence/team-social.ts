@@ -29,6 +29,7 @@ import type {
   TeamSocialReport,
   Usefulness,
 } from '../types'
+import { asStr, asStrArr } from '@/lib/util/coerce'
 
 export interface TeamSocialInput {
   siteName: string
@@ -60,12 +61,7 @@ const MAX_BIO_PAGES = 12
 const PAGE_TEXT_CAP = 20_000
 const TOTAL_TEXT_CAP = 60_000
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const asNum = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null)
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
 
 function dedup(values: Iterable<string>): string[] {
   const seen = new Set<string>()

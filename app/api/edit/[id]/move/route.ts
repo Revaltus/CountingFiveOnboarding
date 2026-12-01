@@ -175,7 +175,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       )
     }
     if (err instanceof InvalidNavJsonError) {
-      return NextResponse.json({ error: `nav.json is invalid: ${err.message}` }, { status: 500 })
+      // The repo's nav.json can't be parsed: an operator-fixable content error, not a server fault.
+      return NextResponse.json({ error: `nav.json is invalid: ${err.message}` }, { status: 422 })
     }
     if (err instanceof StaleShaError) {
       return NextResponse.json(

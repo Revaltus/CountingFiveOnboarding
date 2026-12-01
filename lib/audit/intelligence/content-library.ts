@@ -5,16 +5,12 @@ import { generateMbpJson } from '@/lib/mbp/generate-json'
 import type { TokenContext } from '@/lib/content/token-usage'
 import { OUTLINE_PROVIDER_OPTIONS } from '@/lib/content/generation-tuning'
 import type { AuditResult, ContentLibraryFormat, ContentLibraryIntelligence } from '../types'
+import { asStr, asStrArr } from '@/lib/util/coerce'
 
 export const ARTICLE_URL_RE = /\/(blog|resources?|insights?|articles?|news|posts?|quick-?reads?|magazine)\b/i
 const MIN_PIECES = 3
 const MS_PER_MONTH = 30.44 * 24 * 60 * 60 * 1000
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
 
 /** Human cadence string from a set of lastmod date strings. */
 function describeCadence(dates: Date[]): string {

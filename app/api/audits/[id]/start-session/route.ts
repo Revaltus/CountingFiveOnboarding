@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireAdminUser } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { asJson } from '@/lib/supabase/json-typed'
@@ -91,8 +92,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .single()
 
   if (insertErr || !session) {
-    console.error('[audits] start-session create failed:', insertErr)
-    return NextResponse.json({ error: 'Failed to create session' }, { status: 500 })
+    return internalError('audits:start-session', insertErr ?? 'no session row returned', 'Failed to create session')
   }
 
   // Atomic link: only succeeds if no session was linked since our guard read

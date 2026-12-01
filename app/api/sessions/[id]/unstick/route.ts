@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 // Force-clears the `processing` lock so a rep can recover a chat that got stuck
 // on a mid-stream failure the callbacks couldn't unlock (e.g. a hard function
@@ -28,8 +28,7 @@ export async function POST(
     .eq('id', id)
 
   if (writeErr) {
-    console.error('[unstick] write failed:', writeErr)
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    return internalError('unstick', writeErr, 'Update failed')
   }
 
   console.warn(`[unstick] session=${id} cleared_by=${auth.user.id}`)

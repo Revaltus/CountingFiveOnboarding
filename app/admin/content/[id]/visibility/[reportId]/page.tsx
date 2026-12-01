@@ -30,7 +30,7 @@ export default async function VisibilityReportPage({ params }: { params: Promise
   const narrative = coerceNarrative(report?.narrative)
   if (!report || !session || !report.result || !narrative || (report.status !== 'draft' && report.status !== 'published')) notFound()
 
-  const trend = await loadTrend(supabase, id, report.rubric_version)
+  const trend = await loadTrend(supabase, id, report.rubric_version, report.status === 'published' ? report.published_at : null)
   const firmName = (session.schema_data as SessionSchema | null)?.business?.name?.trim() || session.website_url
 
   return (

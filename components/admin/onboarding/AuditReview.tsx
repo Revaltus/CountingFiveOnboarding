@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { slugify } from '@/lib/content/sitemap-utils'
 import AuditReviewItemRow, { type Treatment, type Signal, type ParentOption, type ItemSuggestion, type Confidence } from './AuditReviewItemRow'
@@ -7,7 +7,7 @@ import TeamReviewList, { type ReviewTeamMember, type TeamReviewPayload } from '.
 import GeoScopeControl, { type ReviewArea, type GeoScope, type GeoPayload } from './GeoScopeControl'
 import CallNotesBox from './CallNotesBox'
 import DirectiveCardList from './DirectiveCardList'
-import type { OperatorDirective } from '@/types/session-schema'
+import type { AuditReviewDraft, OperatorDirective } from '@/types/session-schema'
 import type { CrawledPageRef } from '@/lib/onboarding/directives'
 
 export type ReviewItem = {
@@ -44,6 +44,8 @@ export default function AuditReview({
   initialCallNotes,
   crawledPages,
   initialDirectives,
+  initialDraft,
+  reviewedAt,
 }: {
   sessionId: string
   services: ReviewItem[]
@@ -54,29 +56,45 @@ export default function AuditReview({
   initialCallNotes: string
   crawledPages: CrawledPageRef[]
   initialDirectives: OperatorDirective[]
+  initialDraft?: AuditReviewDraft | null
+  // _meta.audit_review.reviewedAt at load; autosaves are tied to it.
+  reviewedAt?: string | null
 }) {
   const router = useRouter()
   // Existing site items default to their own page; audit recommendations default
   // to Exclude so the operator opts them in deliberately.
+  // An autosaved, unsubmitted draft wins over the stored decisions.
+  const draftServices = new Map((initialDraft?.services ?? []).map((d) => [d.name, d]))
+  const draftNiches = new Map((initialDraft?.niches ?? []).map((d) => [d.name, d]))
+  const draftSubs = new Map((initialDraft?.subcategories ?? []).map((d) => [subKey(d.niche, d.name), d.pageTreatment]))
   const [serviceDec, setServiceDec] = useState<Record<string, Decision>>(() =>
-    Object.fromEntries(services.map((s) => [s.name, { treatment: s.treatment ?? (s.origin === 'audit' ? 'exclude' : 'page'), parent: s.parent } as Decision])),
+    Object.fromEntries(services.map((s) => {
+      const d = draftServices.get(s.name)
+      return [s.name, (d ? { treatment: d.pageTreatment, parent: d.parent } : { treatment: s.treatment ?? (s.origin === 'audit' ? 'exclude' : 'page'), parent: s.parent }) as Decision]
+    })),
   )
   const [nicheDec, setNicheDec] = useState<Record<string, Decision>>(() =>
-    Object.fromEntries(niches.map((n) => [n.name, { treatment: n.treatment ?? (n.origin === 'audit' ? 'exclude' : 'page'), parent: n.parent } as Decision])),
+    Object.fromEntries(niches.map((n) => {
+      const d = draftNiches.get(n.name)
+      return [n.name, (d ? { treatment: d.pageTreatment, parent: d.parent } : { treatment: n.treatment ?? (n.origin === 'audit' ? 'exclude' : 'page'), parent: n.parent }) as Decision]
+    })),
   )
   // Sub-services default to a block on their niche page (existing) or Exclude (audit).
   const [subDec, setSubDec] = useState<Record<string, Treatment>>(() =>
     Object.fromEntries(
-      subGroups.flatMap((g) => g.subs.map((s) => [subKey(g.niche, s.name), s.treatment ?? (s.origin === 'audit' ? 'exclude' : 'block' as Treatment)])),
+      subGroups.flatMap((g) => g.subs.map((s) => [subKey(g.niche, s.name), draftSubs.get(subKey(g.niche, s.name)) ?? s.treatment ?? (s.origin === 'audit' ? 'exclude' : 'block' as Treatment)])),
     ),
   )
-  const [geoPayload, setGeoPayload] = useState<GeoPayload>({ scope: geo.scope ?? geo.suggestedScope ?? (geo.areas.length ? 'local' : 'national'), areas: geo.areas })
-  const [teamPayload, setTeamPayload] = useState<TeamReviewPayload>({ keep: team.map((m) => m.name), remove: [], add: [] })
-  const [callNotes, setCallNotes] = useState(initialCallNotes)
-  const [directives, setDirectives] = useState<OperatorDirective[]>(initialDirectives)
+  const startGeo: GeoPayload = initialDraft?.geo ?? { scope: geo.scope ?? geo.suggestedScope ?? (geo.areas.length ? 'local' : 'national'), areas: geo.areas }
+  const [geoPayload, setGeoPayload] = useState<GeoPayload>(startGeo)
+  const [teamPayload, setTeamPayload] = useState<TeamReviewPayload>(initialDraft?.team ?? { keep: team.map((m) => m.name), remove: [], add: [] })
+  const startNotes = initialDraft?.callNotes ?? initialCallNotes
+  const startDirectives = initialDraft ? initialDraft.directives : initialDirectives
+  const [callNotes, setCallNotes] = useState(startNotes)
+  const [directives, setDirectives] = useState<OperatorDirective[]>(startDirectives)
   // The notes text the current cards were interpreted from; a mismatch means the
   // rep has typed more since and should re-interpret.
-  const [interpretedNotes, setInterpretedNotes] = useState<string | null>(initialDirectives.length ? initialCallNotes : null)
+  const [interpretedNotes, setInterpretedNotes] = useState<string | null>(startDirectives.length ? startNotes : null)
   const [interpreting, setInterpreting] = useState(false)
   const [interpretError, setInterpretError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -134,41 +152,72 @@ export default function AuditReview({
   const notesStale = interpretedNotes !== null && interpretedNotes.trim() !== callNotes.trim()
   const unresolvedCount = directives.filter((d) => d.status !== 'resolved').length
 
+  const buildPayload = () => ({
+    callNotes,
+    niches: niches.map((n) => ({
+      name: n.name,
+      pageTreatment: nicheDec[n.name]?.treatment ?? 'page',
+      origin: n.origin,
+      ...(nicheDec[n.name]?.parent ? { parent: nicheDec[n.name]!.parent } : {}),
+    })),
+    services: services.map((s) => ({
+      name: s.name,
+      pageTreatment: serviceDec[s.name]?.treatment ?? 'page',
+      origin: s.origin,
+      ...(serviceDec[s.name]?.parent ? { parent: serviceDec[s.name]!.parent } : {}),
+    })),
+    subcategories: subGroups.flatMap((g) =>
+      // Only submit subs for a page-treatment niche — a block/excluded industry
+      // has no page to host them, so their decisions would go nowhere.
+      nicheDec[g.niche]?.treatment !== 'page'
+        ? []
+        : g.subs.map((s) => ({
+            niche: g.niche,
+            name: s.name,
+            pageTreatment: subDec[subKey(g.niche, s.name)] ?? 'block',
+            origin: s.origin,
+          })),
+    ),
+    geo: geoPayload,
+    team: teamPayload,
+    directives,
+  })
+
+  // Debounced autosave of the unsubmitted decisions. Child controls report their
+  // initial state on mount, so changes only count once that settles.
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const payloadJson = JSON.stringify(buildPayload())
+  const latestJson = useRef(payloadJson)
+  const baselineJson = useRef<string | null>(null)
+  useEffect(() => {
+    latestJson.current = payloadJson
+  }, [payloadJson])
+  useEffect(() => {
+    const t = setTimeout(() => { baselineJson.current = latestJson.current }, 500)
+    return () => clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    if (baselineJson.current === null || payloadJson === baselineJson.current || submitting) return
+    const t = setTimeout(() => {
+      baselineJson.current = payloadJson
+      setSaveState('saving')
+      fetch(`/api/sessions/${sessionId}/audit-review/draft`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...JSON.parse(payloadJson), basedOn: reviewedAt ?? null }),
+      })
+        .then((res) => setSaveState(res.ok ? 'saved' : 'error'))
+        .catch(() => setSaveState('error'))
+    }, 1000)
+    return () => clearTimeout(t)
+  }, [payloadJson, sessionId, submitting, reviewedAt])
+
   async function handleSubmit() {
     if (submitting) return
     setSubmitting(true)
     setError('')
     try {
-      const payload = {
-        callNotes,
-        niches: niches.map((n) => ({
-          name: n.name,
-          pageTreatment: nicheDec[n.name]?.treatment ?? 'page',
-          origin: n.origin,
-          ...(nicheDec[n.name]?.parent ? { parent: nicheDec[n.name]!.parent } : {}),
-        })),
-        services: services.map((s) => ({
-          name: s.name,
-          pageTreatment: serviceDec[s.name]?.treatment ?? 'page',
-          origin: s.origin,
-          ...(serviceDec[s.name]?.parent ? { parent: serviceDec[s.name]!.parent } : {}),
-        })),
-        subcategories: subGroups.flatMap((g) =>
-          // Only submit subs for a page-treatment niche — a block/excluded industry
-          // has no page to host them, so their decisions would go nowhere.
-          nicheDec[g.niche]?.treatment !== 'page'
-            ? []
-            : g.subs.map((s) => ({
-                niche: g.niche,
-                name: s.name,
-                pageTreatment: subDec[subKey(g.niche, s.name)] ?? 'block',
-                origin: s.origin,
-              })),
-        ),
-        geo: geoPayload,
-        team: teamPayload,
-        directives,
-      }
+      const payload = buildPayload()
       const res = await fetch(`/api/sessions/${sessionId}/audit-review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -351,8 +400,8 @@ export default function AuditReview({
 
       <Section title="Geographic scope" subtitle="How local is the firm, and which areas matter for search.">
         <GeoScopeControl
-          initialScope={geo.scope ?? geo.suggestedScope}
-          initialAreas={geo.areas}
+          initialScope={startGeo.scope}
+          initialAreas={startGeo.areas}
           onChange={setGeoPayload}
           suggestedScope={geo.suggestedScope}
           suggestedPrimaryArea={geo.suggestedPrimaryArea}
@@ -362,7 +411,7 @@ export default function AuditReview({
       </Section>
 
       <Section title="Team" subtitle="Confirm who’s on the new site. Remove anyone who’s left; add anyone missing.">
-        <TeamReviewList members={team} onChange={setTeamPayload} />
+        <TeamReviewList members={team} initial={initialDraft?.team ?? undefined} onChange={setTeamPayload} />
       </Section>
 
       <Section
@@ -408,6 +457,9 @@ export default function AuditReview({
 
       {error && <p className="text-error text-sm font-body">{error}</p>}
       <div className="flex items-center justify-end gap-3 border-t border-border-default pt-4">
+        {saveState === 'saving' && <span className="text-xs font-body text-text-muted">Saving progress…</span>}
+        {saveState === 'saved' && <span className="text-xs font-body text-success">Progress saved</span>}
+        {saveState === 'error' && <span className="text-xs font-body text-error">Couldn&apos;t save progress</span>}
         <button
           type="button"
           onClick={handleSubmit}

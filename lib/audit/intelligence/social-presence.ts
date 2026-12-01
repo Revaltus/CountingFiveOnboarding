@@ -20,6 +20,7 @@ import type {
   SocialProfileMetrics,
   Usefulness,
 } from '../types'
+import { asStr } from '@/lib/util/coerce'
 
 export interface SocialPresenceInput {
   siteName: string
@@ -41,7 +42,6 @@ const PLATFORM_QUERY_TERM: Partial<Record<SocialPlatform, string>> = {
   x: 'twitter',
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const asNum = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null)
 
 export async function buildSocialPresence(
@@ -119,6 +119,7 @@ function gbpFromPlaces(details: PlaceDetails, onpageUrl: string | null): SocialP
     reviewCount: details.reviewCount,
     categories: details.categories,
     hoursListed: details.hoursListed,
+    weekdayHours: details.weekdayHours?.length ? details.weekdayHours : undefined,
   }
   const status: ProfileStatus = details.businessStatus === 'CLOSED_PERMANENTLY' ? 'dormant' : 'active'
 

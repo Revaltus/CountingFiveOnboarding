@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { DEFAULT_COMMIT_AUTHOR } from '@/lib/github/commit-identity'
 import { resolveEditContext } from '../../_helpers'
 import { requireAdminUser } from '@/lib/auth/access'
@@ -80,8 +81,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[brand-amendment] write failed:', err)
-    return NextResponse.json({ error: "Couldn't save the brand amendment" }, { status: 500 })
+    return internalError('brand-amendment', err, "Couldn't save the brand amendment")
   }
 
   // Best-effort repo record: dated bullet under "## Voice Amendments".

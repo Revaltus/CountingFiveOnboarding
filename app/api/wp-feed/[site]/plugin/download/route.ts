@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { resolveSite, verifyBearer } from '@/lib/wordpress/sites'
 import { PLUGIN_ZIP_PATH } from '@/lib/wordpress/plugin-release'
 
@@ -27,7 +28,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ site: st
       },
     })
   } catch (err) {
-    console.error('[wp-feed/plugin/download] failed', err)
-    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    return internalError('wp-feed/plugin/download', err, 'Internal error')
   }
 }

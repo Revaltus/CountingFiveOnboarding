@@ -10,6 +10,7 @@ import type { TokenContext } from '@/lib/content/token-usage'
 import { OUTLINE_PROVIDER_OPTIONS } from '@/lib/content/generation-tuning'
 import { serperEnabled, serperSearch, type SerperOrganicResult } from '../serper-search'
 import type { CompetitorEntity, CompetitorIntelligence, DetectedNiche } from '../types'
+import { asStr, asStrArr } from '@/lib/util/coerce'
 
 const MAX_QUERIES = 3
 const MAX_CANDIDATES = 12
@@ -31,11 +32,6 @@ export interface CompetitorsInput {
   location: string
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
 
 function hostOf(link: string): string {
   try {

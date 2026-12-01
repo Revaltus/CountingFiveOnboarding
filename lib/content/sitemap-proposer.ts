@@ -15,6 +15,7 @@ import type { AuditResult } from '@/types/audit-result'
 import type { TokenContext } from './token-pricing'
 import { objArr } from './schema-coerce'
 import { applyDirectivesToSitemap } from './directive-sitemap'
+import { normalizeSitemapHierarchy } from './sitemap-hierarchy'
 
 type ProposedSitemap = NonNullable<SessionSchema['proposed_sitemap']>
 type ProposedPage = ProposedSitemap[number]
@@ -273,7 +274,7 @@ ${serviceAreas || '(none specified)'}
 SITE AUDIT — CONTENT GAPS TO FILL WITH NEW PAGES:
 ${gaps || '(none)'}
 
-STARTING POINT (existing pages to keep as updates + a templated skeleton — refine, merge duplicates, and extend this; keep real existing URLs intact):
+STARTING POINT (existing pages to keep as updates + a templated skeleton — refine, merge duplicates, and extend this; keep each existing page's slug):
 ${JSON.stringify(skeleton, null, 2)}
 
 OUTPUT FORMAT — JSON array only, no prose:
@@ -284,8 +285,9 @@ OUTPUT FORMAT — JSON array only, no prose:
 RULES:
 - CONTENT SCOPE is absolute: NEVER propose a page (or nest one) for any industry, service, or topic listed under CONTENT SCOPE exclusions above — not even as an "update" to an existing page. If the live site already has such a page, drop it from the sitemap entirely.
 - CONTENT-BLOCK ITEMS are absolute too: NEVER give any item listed under CONTENT-BLOCK ITEMS its own page or URL — the operator chose to cover it as a section within a parent page. Do not emit a page for it. But you MUST KEEP the /services and /industries hub pages from the skeleton whenever any CONTENT-BLOCK ITEMS exist — those sections render on the hub, so never drop a hub even if it looks childless.
-- status: "update" for pages that already exist on the live site (keep their exact URL); "new" for pages to create.
+- status: "update" for pages that already exist on the live site (keep their last URL segment — the slug); "new" for pages to create.
 - Build a real hierarchy via "parent" (a parent page's url, or "/" for top-level). Group service pages under a /services hub and industry/niche pages under an /industries hub.
+- A child page's URL is ALWAYS its parent's URL + "/" + its own slug (e.g. parent "/services" → "/services/tax-planning", never "/what-we-do/tax-planning"). An existing page that moves under a new parent keeps its slug; the old address is redirected automatically.
 - Propose a dedicated NEW page for each meaningful niche and core service, INCLUDING the untapped niches and team-expertise areas listed above, plus pages that fill the conversion/authority gaps.
 - HIGH-INTENT INTERSECTIONS: where a specific niche has a distinct, substantial need for a specific service (e.g. a service a niche buys differently than everyone else), propose a niche×service page for that pairing (e.g. "/industries/<niche>/<service>" or a "<service> for <niche>" page nested under the niche). Only for pairings with real differentiated demand — do NOT enumerate every niche×service combination, and never create a thin/duplicate page. A handful of the strongest pairings at most.
 - LOCAL SEO: when service areas exist, KEEP the per-city location hubs (url "/locations/<city-slug>", parent "/locations") and the service×geo pages (url "/services/<service-slug>-<city-slug>", parent "/services/<service-slug>") from the skeleton. Do NOT invent extra geo pages beyond the skeleton's — thin/duplicate city pages are penalized as doorway pages. Never emit a service×geo page for a city that has no location hub.
@@ -318,8 +320,30 @@ export async function proposeSitemap(
   // Fall back to the deterministic skeleton on any generation/parse failure so
   // the admin never sees an empty or update-only sitemap. Operator directives
   // (bring/merge/drop page) are re-applied last so the AI can't undo them.
-  const proposal = ensureBlockParents(schema, enriched ?? skeleton, skeleton)
-  return applyDirectivesToSitemap({ ...schema, proposed_sitemap: proposal }).proposed_sitemap ?? proposal
+  const proposal = ensureBlockParents(schema, enriched ? carryMovedFrom(enriched, skeleton) : skeleton, skeleton)
+  const directed = applyDirectivesToSitemap({ ...schema, proposed_sitemap: proposal }).proposed_sitemap ?? proposal
+  return normalizeSitemapHierarchy(directed)
+}
+
+// The enrichment may already move an existing page under its new hub
+// (/what-we-do/tax → /services/tax). Recover its old address from the skeleton
+// — by unique slug — so the redirect builder still 301s it.
+export function carryMovedFrom(enriched: ProposedSitemap, skeleton: ProposedSitemap): ProposedSitemap {
+  const lastSeg = (u: string) => normUrl(toSitePath(u) ?? u).split('/').filter(Boolean).pop() ?? ''
+  const enrichedKeys = new Set(enriched.map(p => normUrl(toSitePath(p.url) ?? p.url)))
+  const orphansBySlug = new Map<string, string[]>()
+  for (const p of skeleton) {
+    if (p.status !== 'update') continue
+    const url = toSitePath(p.url) ?? p.url
+    if (enrichedKeys.has(normUrl(url))) continue
+    const seg = lastSeg(url)
+    if (seg) orphansBySlug.set(seg, [...(orphansBySlug.get(seg) ?? []), url])
+  }
+  return enriched.map(p => {
+    if (p.movedFrom || (p.status !== 'update' && p.status !== 'existing')) return p
+    const candidates = orphansBySlug.get(lastSeg(p.url)) ?? []
+    return candidates.length === 1 ? { ...p, movedFrom: candidates[0] } : p
+  })
 }
 
 // A content-block item renders as a section on its parent page and gets no URL of

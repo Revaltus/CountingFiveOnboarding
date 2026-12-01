@@ -1,6 +1,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import type { GapItem } from '@/types/gap-item'
 import { syncReviewExclusions } from './review-exclusions'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 // A per-service page-vs-block decision + audit source from the Audit Review step.
 // Mirrors NicheTreatment: 'exclude' folds into the drop set; 'page'/'block' are
@@ -117,12 +118,7 @@ export function applyServiceReview(
   const keptNames = services.filter((s) => s?.status !== 'dropped' && s?.name).map((s) => s.name)
 
   next._meta = {
-    ...(next._meta ?? {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    }),
+    ...(next._meta ?? defaultMeta()),
     services_review: {
       reviewedAt,
       kept: keptNames,

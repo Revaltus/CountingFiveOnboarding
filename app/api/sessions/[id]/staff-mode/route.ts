@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { asJson } from '@/lib/supabase/json-typed'
 import { updateSessionWithCas, SessionNotFoundError } from '@/lib/session/schema-cas'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export async function POST(
   req: Request,
@@ -45,8 +45,7 @@ export async function POST(
     if (err instanceof SessionNotFoundError) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
-    console.error('[staff-mode] write failed:', err)
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    return internalError('staff-mode', err, 'Update failed')
   }
 
   console.warn(`[mode] session=${id} mode=staff set_by=${auth.user.id}${note ? ' note=present' : ''}`)

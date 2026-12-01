@@ -16,6 +16,7 @@ import type {
   ScoredSection,
   ServiceAnalysis,
 } from '../types'
+import { asStr, asStrArr, asObjArr } from '@/lib/util/coerce'
 
 export interface NicheServicesResult {
   target_market: ScoredSection
@@ -37,13 +38,6 @@ interface RawModel {
   }
 }
 
-const asStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const asStrArr = (v: unknown): string[] =>
-  Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
-    : []
-const asObjArr = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
 
 /** Coerce a model value to an integer sub-score clamped to 0–10. */
 function asSubScore(v: unknown): number {

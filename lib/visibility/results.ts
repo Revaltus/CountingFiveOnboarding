@@ -315,6 +315,8 @@ export function buildResultsLayer(input: BuildResultsInput): ResultsLayer {
   const unavailable = new Set<string>()
   const usedSources = new Set<MetricSource>()
   let baselineUsed = false
+  // Months that actually fed a baseline average, for an honest range label.
+  const usedBaselineMonths = new Set<string>()
 
   const buildMetric = (spec: MetricSpec): ResultMetric | null => {
     if (!connected.includes(spec.source)) return null
@@ -331,9 +333,15 @@ export function buildResultsLayer(input: BuildResultsInput): ResultsLayer {
       .map((m) => row(spec.source, m))
       .filter((r): r is MonthlyRow => !!r && !spec.sections.some((sec) => r.unavailable.some((u) => u.section === sec)))
     const eventsOk = !spec.needsEvents || baseRows.some((r) => inquiryEventsSeen(r.data as Ga4Month))
-    const baseVals = eventsOk ? baselineMonths.map((m) => valueAt(spec, m)).filter((v): v is number => v != null) : []
+    const basePairs = eventsOk
+      ? baselineMonths.map((m) => [m, valueAt(spec, m)] as const).filter((p): p is readonly [string, number] => p[1] != null)
+      : []
+    const baseVals = basePairs.map((p) => p[1])
     const baselineAvg = baseVals.length >= MIN_BASELINE_MONTHS ? sum(baseVals) / baseVals.length : null
-    if (baselineAvg != null) baselineUsed = true
+    if (baselineAvg != null) {
+      baselineUsed = true
+      for (const [m] of basePairs) usedBaselineMonths.add(m)
+    }
 
     return {
       id: spec.id,
@@ -378,7 +386,9 @@ export function buildResultsLayer(input: BuildResultsInput): ResultsLayer {
     version: 1,
     month,
     launchMonth,
-    baselineRange: baselineUsed ? { from: baselineMonths[0], to: baselineMonths[baselineMonths.length - 1] } : null,
+    baselineRange: baselineUsed
+      ? { from: [...usedBaselineMonths].sort()[0], to: [...usedBaselineMonths].sort().pop()! }
+      : null,
     audiences,
     ahead: measured.filter((h) => (h.changePct ?? 0) > AHEAD_THRESHOLD_PCT).length,
     measurable: measured.length,

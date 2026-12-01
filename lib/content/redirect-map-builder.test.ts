@@ -150,3 +150,17 @@ describe('buildRedirectsCsv — never shadows a real page or loops', () => {
     expect(csv).not.toContain('/services/tax/,')
   })
 })
+
+describe('buildRedirectsCsv — pages moved under a parent hub', () => {
+  it('301s the old address of an existing page that moved (movedFrom)', () => {
+    const { csv, issues } = buildRedirectsCsv(
+      [{ url: 'https://acme.example/what-we-do/tax-planning/', title: 'Tax', live: true, action: 'keep' }],
+      [
+        { url: '/services', title: 'Services' },
+        { url: '/services/tax-planning', title: 'Tax', status: 'update', movedFrom: '/what-we-do/tax-planning' },
+      ]
+    )
+    expect(issues).toHaveLength(0)
+    expect(csv).toContain('/what-we-do/tax-planning,/services/tax-planning,301')
+  })
+})

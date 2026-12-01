@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireContentJobAccess } from '@/lib/auth/access'
 import { discoverImportableArticles } from '@/lib/content/article-import-discovery'
@@ -74,8 +75,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .eq('content_job_id', id)
     .eq('status', 'pending')
   if (delErr) {
-    console.error('[imports] Failed to prune selections:', delErr.message)
-    return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+    return internalError('imports:prune', delErr, 'Failed to save selections')
   }
 
   if (urls.length) {
@@ -94,8 +94,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       { onConflict: 'content_job_id,source_url', ignoreDuplicates: true }
     )
     if (upErr) {
-      console.error('[imports] Failed to upsert selections:', upErr.message)
-      return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+      return internalError('imports:upsert', upErr, 'Failed to save selections')
     }
   }
 
@@ -104,8 +103,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .update({ articles_reviewed_at: new Date().toISOString() })
     .eq('id', id)
   if (reviewErr) {
-    console.error('[imports] Failed to stamp review:', reviewErr.message)
-    return NextResponse.json({ error: 'Failed to save selections' }, { status: 500 })
+    return internalError('imports:stamp-review', reviewErr, 'Failed to save selections')
   }
 
   return NextResponse.json({ saved: urls.length })

@@ -5,11 +5,10 @@ import {
   loadBlogSettingsForSession,
   syncBlogConfigToRepo,
 } from '@/lib/content/blog-settings-repo-sync'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface PutBody {
   path?: unknown

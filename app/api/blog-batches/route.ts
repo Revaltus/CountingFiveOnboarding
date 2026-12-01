@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, getAccessibleSessionIds, hasCapability } from '@/lib/auth/access'
 import { runBlogBatch } from '@/lib/content/blog-batch-runner'
@@ -8,12 +9,12 @@ import { resolveEligibility, insertBatchTargets } from '@/lib/content/blog-batch
 import { asContentType, CONTENT_TYPES } from '@/lib/content/content-types'
 import { asIndustry } from '@/lib/content/industries'
 import type { RefinedBlogIdea } from '@/lib/content/blog-idea-refiner'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 // Must match BLOG_BATCH_ROUTE_MAX_DURATION_MS (the runner budgets against it).
 export const maxDuration = 600
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_CLIENTS = 50
 
 interface CreateBody {
@@ -124,8 +125,7 @@ export async function POST(req: Request) {
     .single()
 
   if (batchErr || !batch) {
-    console.error('[blog-batch] Failed to create batch:', batchErr?.message)
-    return NextResponse.json({ error: 'Failed to create batch' }, { status: 500 })
+    return internalError('blog-batch:create', batchErr ?? 'no batch row returned', 'Failed to create batch')
   }
 
   const { error: targetsError } = await insertBatchTargets(

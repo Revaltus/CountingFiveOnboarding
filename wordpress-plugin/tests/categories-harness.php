@@ -141,6 +141,9 @@ function term_exists( $term, $taxonomy = '' ) {
 
 function wp_insert_term( $name, $taxonomy, $args = array() ) {
 	rvh_call( 'wp_insert_term' );
+	if ( ! empty( $GLOBALS['rvh']['fail_insert'][ $name ] ) ) {
+		return new WP_Error( 'db_insert_error', 'Could not insert term into the database.' );
+	}
 	$slug = ! empty( $args['slug'] ) ? $args['slug'] : sanitize_title( $name );
 	// Like WordPress: a same-name term only blocks the insert when no slug was
 	// given, or the given slug is that term's or is already taken.
@@ -581,6 +584,15 @@ check( 'assign: post whose category was deleted falls back to "Blog"', same_set(
 // unknown ids are dropped
 apply_assignments( 5, true, array( 'c-404' ), $map );
 check( 'assign: unknown ids dropped; new post gets the settings category', same_set( array( $blog ), wp_get_post_categories( 5 ) ) );
+
+// a category whose term can't be created this run → the post keeps what it has
+$GLOBALS['rvh']['post_cats'][9] = array( $map['c-1'] );
+$GLOBALS['rvh']['post_meta'][9]['_rv_assigned_terms'] = array( $map['c-1'] ); // assigned by an earlier sync
+$GLOBALS['rvh']['fail_insert']['Payroll'] = true;
+$map = RV_Categories::reconcile( array( 'categories' => array( cat( 'c-1', 'Construction', 'construction' ), cat( 'c-7', 'Payroll', 'payroll' ) ) ) );
+apply_assignments( 9, false, array( 'c-7' ), $map );
+check( 'assign: failed term creation leaves the post\'s categories unchanged', same_set( array( $map['c-1'] ), wp_get_post_categories( 9 ) ) );
+unset( $GLOBALS['rvh']['fail_insert'] );
 
 // no categories key → map null → v1.2 behaviour only (Revaltus terms untouched)
 $GLOBALS['rvh']['post_cats'][6] = array( $map['c-1'] );

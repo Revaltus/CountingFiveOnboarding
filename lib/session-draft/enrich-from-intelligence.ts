@@ -8,6 +8,8 @@
 import type { AuditIntelligence, SocialProfileMetrics } from '@/types/audit-result'
 import type { SessionSchema } from '@/types/session-schema'
 import { objArr } from '@/lib/content/schema-coerce'
+import { hoursLinesToRecord } from '@/lib/audit/contact-hours'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 type Niche = NonNullable<SessionSchema['niches']>[number]
 
@@ -31,24 +33,17 @@ function dedup(values: Iterable<string>): string[] {
 // Audit-seeded sessions have no _meta until the chat creates it; initialize the
 // required fields with their natural defaults so we can attach audit_context.
 function ensureMeta(schema: SessionSchema): NonNullable<SessionSchema['_meta']> {
-  schema._meta ??= {
-    phase3_completed_chunks: [],
-    phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-    phase4_flagged_for_followup: [],
-    admin_overrides: {},
-  }
+  schema._meta ??= defaultMeta()
   return schema._meta
 }
 
 // The draft starts from emptySchema(), which omits `technical`. Build a complete
-// (all-required-fields) empty technical object so we can seed hosting/registration
-// without a partial-type error. WHOIS later merges its own fields on top.
+// (all-required-fields) empty technical object so we can seed the registration
+// date without a partial-type error. WHOIS later merges its own fields on top.
 function ensureTechnical(schema: SessionSchema): NonNullable<SessionSchema['technical']> {
   schema.technical ??= {
     registrar: '', registrationDate: '', expiryDate: '', nameservers: [],
     registrarUsername: '', registrarPin: '', registrarPasswordNote: '',
-    adminContact: { name: '', phone: '', email: '' },
-    hostingProvider: '', hostingContact: '', hostingPhone: '', hostingEmail: '',
     redirectDomains: [],
   }
   return schema.technical
@@ -250,6 +245,12 @@ function enrichSocialPresence(schema: SessionSchema, intel: AuditIntelligence): 
   if (gbp?.url && schema.locations?.length && !schema.locations[0].gbpUrl) {
     schema.locations[0].gbpUrl = gbp.url
   }
+  // Last-resort hours source: the site itself (draft/signals) always wins.
+  const gbpHours = gbp?.metrics?.weekdayHours
+  const primary = schema.locations?.[0]
+  if (primary && gbpHours?.length && !Object.keys(primary.hours ?? {}).length) {
+    primary.hours = hoursLinesToRecord(gbpHours.map((d) => d.replace(/[\u2009\u202f]/g, ' ')))
+  }
 }
 
 // Audit team_social footprint → schema.audit externalFootprint scale.
@@ -318,9 +319,8 @@ function enrichTeamSocial(schema: SessionSchema, intel: AuditIntelligence): void
 }
 
 // Carries audit intelligence with no typed schema field into _meta.audit_context,
-// plus the two facts that DO have typed homes: tech-stack hosting and the domain
-// registration date (seeded as fallbacks; WHOIS overwrites registration if it
-// succeeds — see lib/whois/lookup.ts merge).
+// plus the domain registration date, which has a typed home (seeded as a fallback;
+// WHOIS overwrites it if it succeeds — see lib/whois/lookup.ts merge).
 function seedAuditContext(schema: SessionSchema, intel: AuditIntelligence): void {
   const ctx: NonNullable<NonNullable<SessionSchema['_meta']>['audit_context']> = {}
 
@@ -338,10 +338,6 @@ function seedAuditContext(schema: SessionSchema, intel: AuditIntelligence): void
       frameworks: t.frameworks?.length ? t.frameworks : undefined,
       riskFlags: t.risk_flags?.length ? t.risk_flags : undefined,
       commentary: t.commentary || undefined,
-    }
-    if (t.hosting) {
-      const tech = ensureTechnical(schema)
-      if (!tech.hostingProvider) tech.hostingProvider = t.hosting
     }
   }
   if (intel.domain) {

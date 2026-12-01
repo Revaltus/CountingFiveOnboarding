@@ -131,8 +131,7 @@ export function hasOnboardingAccess(user: CurrentUser): boolean {
   return user.isAdmin || user.capabilities.includes('manager')
 }
 
-// Admin-only gate. Mirrors requireAdmin()'s `{ user } | NextResponse`
-// convention but also returns role and 403s non-admins. Use for user
+// Admin-only gate: `{ user } | NextResponse`, with the role, 403 for non-admins. Use for user
 // management and destructive/global routes.
 export async function requireAdminUser(): Promise<{ user: CurrentUser } | NextResponse> {
   const user = await getCurrentUser()

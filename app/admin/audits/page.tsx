@@ -6,6 +6,7 @@ import AuditFilters from '@/components/admin/audit/AuditFilters'
 import AuditsOverviewCharts from '@/components/admin/audit/AuditsOverviewCharts'
 import StatCard from '@/components/admin/ui/StatCard'
 import { auditsOverview } from '@/lib/audit/report-aggregates'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 
@@ -32,7 +33,6 @@ function computeDeltas(rows: AuditRow[]): Record<string, number | null> {
 
 const FOLDERS = ['prospect', 'working', 'client'] as const
 type Folder = (typeof FOLDERS)[number]
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Build an audits-list URL, preserving the folder + runBy + batch dimensions.
 function auditsHref(next: { folder: string; runBy: string | null; batch: string | null }): string {

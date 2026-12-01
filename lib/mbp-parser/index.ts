@@ -1,6 +1,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import type { GapItem } from '@/types/gap-item'
 import { slugify } from '@/lib/content/sitemap-utils'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 // Phase-4 gaps for an already-populated schema (e.g. an AI-drafted profile from
 // the audit→session bridge), using the same field set + semantics as MBP-seeded
@@ -970,14 +971,16 @@ function parseSection10B(markdown: string, schema: SessionSchema): void {
     else if (emoji === '📈') status = 'update'
     else status = 'existing'
 
-    // Generate URL from title
-    const url = urlMap[title] ?? '/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')
-
     // Determine parent from indentation
     while (parentStack.length > 0 && parentStack[parentStack.length - 1].indent >= indent) {
       parentStack.pop()
     }
     const parent = parentStack.length > 0 ? parentStack[parentStack.length - 1].url : undefined
+
+    // Generate URL from title, nested under its parent page (parents dictate
+    // their children's URL structure).
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    const url = urlMap[title] ?? `${parent && parent !== '/' ? parent : ''}/${slug}`
 
     parentStack.push({ indent, url })
 
@@ -997,12 +1000,7 @@ function parseSection10B(markdown: string, schema: SessionSchema): void {
 
 function ensureMeta(schema: SessionSchema): void {
   if (!schema._meta) {
-    schema._meta = {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    }
+    schema._meta = defaultMeta()
   }
 }
 
