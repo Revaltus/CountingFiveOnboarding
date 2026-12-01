@@ -1,7 +1,7 @@
 {
-  "date": "2026-11-02",
-  "commit": "4cd07b02f3ea224bc8df4b7b99c0d2a7c272ef65",
-  "note": "Full re-audit 2026-11-02: 5 read-only reviewers (security/routes, pipeline+QA, editor/GitHub, Design Studio, exports/UI/scripts) over 224 files; 0 Critical/High, 3 Medium fixed (Divi shortcode escaping, Restructure gate, outline untrusted input)",
+  "date": "2026-12-01",
+  "commit": "444239869026e1fc2402efa71ce635fa0885b7ff",
+  "note": "Full re-audit 2026-12-01: 6 read-only reviewers (security/routes/DB, visibility+site-data, content/categories/WP, onboarding/agent/MBP, UI, simplification) over 182 files; 0 Critical/High, ~20 Medium/Low fixed; UUID_RE + defaultMeta consolidated, legacy *-reviewed routes removed",
   "thresholds": {
     "days": 30,
     "commits": 150,
