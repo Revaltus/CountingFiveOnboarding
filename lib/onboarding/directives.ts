@@ -5,6 +5,7 @@ import type {
   SessionSchema,
 } from '@/types/session-schema'
 import { toSitePath } from '@/lib/content/url-path'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const DIRECTIVE_KINDS: readonly OperatorDirectiveKind[] = [
   'bring_page',
@@ -18,7 +19,6 @@ export const DIRECTIVE_KINDS: readonly OperatorDirectiveKind[] = [
 export const MAX_DIRECTIVES = 40
 const MAX_SOURCE_TEXT = 1000
 const MAX_VERBATIM_TEXT = 12000
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const isKind = (v: unknown): v is OperatorDirectiveKind =>

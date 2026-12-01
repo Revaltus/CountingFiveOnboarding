@@ -4,12 +4,12 @@ import { AUD_BG, AUD_BG_TINT, AUD_BORDER } from './audience-styles'
 
 const SIZES = { sm: 'h-5 w-5 text-[10px]', md: 'h-7 w-7 text-xs', lg: 'h-9 w-9 text-sm' } as const
 
-// The deck's numbered audience dot.
+// The deck's numbered audience dot. Navy numeral on the yellow (never white on yellow).
 export function AudienceBadge({ audience, size = 'md' }: { audience: AudienceKey; size?: keyof typeof SIZES }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-heading font-bold text-text-inverse ${AUD_BG[audience]} ${SIZES[size]}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-heading font-bold ${audience === 'prospects' ? 'text-brand-navy' : 'text-text-inverse'} ${AUD_BG[audience]} ${SIZES[size]}`}
     >
       {audienceMeta(audience).n}
     </span>

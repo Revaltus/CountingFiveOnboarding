@@ -113,6 +113,12 @@ export type SessionSchema = {
     // origin. Absent = seed/unverified. See lib/mbp/provenance.ts.
     field_provenance?: Record<string, 'audit' | 'notes' | 'confirmed' | 'thin'>
     trust_signals_confirmed?: string[]
+    // Unsubmitted Audit Review decisions, autosaved so leaving the page doesn't
+    // lose them. Cleared on submit.
+    audit_review_draft?: AuditReviewDraft
+    // URLs the operator removed in the content Sitemap step; every later
+    // proposal/reconcile leaves them out (lib/content/sitemap-reconcile.ts).
+    removed_pages?: string[]
     sitemap_decisions?: {
       skip_new_pages?: string[]
       keep_pages?: string[]
@@ -191,11 +197,6 @@ export type SessionSchema = {
     registrarUsername: string
     registrarPin: string
     registrarPasswordNote: string
-    adminContact: { name: string; phone: string; email: string }
-    hostingProvider: string
-    hostingContact: string
-    hostingPhone: string
-    hostingEmail: string
     redirectDomains: string[]
   }
   locations?: Array<{
@@ -446,6 +447,9 @@ export type SessionSchema = {
     mode?: 'verbatim'
     // Crawled pages whose content an operator merge_page directive folds in here.
     mergeFrom?: string[]
+    // Old-site address of an existing page that moved under its parent hub;
+    // the redirect builder 301s it here (lib/content/sitemap-hierarchy.ts).
+    movedFrom?: string
   }>
   current_sitemap?: Array<{
     url: string
@@ -550,4 +554,17 @@ export type OperatorDirective = {
   clarification?: string
   createdAt: string
   createdBy?: string
+}
+
+type ReviewTreatmentDraft = { name: string; pageTreatment: 'page' | 'block' | 'exclude'; parent?: string; origin?: 'site' | 'audit' }
+
+export interface AuditReviewDraft {
+  savedAt: string
+  niches: ReviewTreatmentDraft[]
+  services: ReviewTreatmentDraft[]
+  subcategories: Array<ReviewTreatmentDraft & { niche: string }>
+  geo: { scope: 'local' | 'regional' | 'national'; areas: Array<{ city: string; county?: string; state?: string; primary?: boolean }> } | null
+  team: { keep: string[]; remove: string[]; add: Array<{ name: string; title?: string }> } | null
+  callNotes: string | null
+  directives: OperatorDirective[]
 }

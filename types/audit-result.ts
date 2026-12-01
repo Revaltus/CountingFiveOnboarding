@@ -368,6 +368,12 @@ export interface BusinessSignals {
   emails: string[]
   addresses: string[]
   socialLinks: string[]
+  /** Optional: audits before 2026-12-01 don't carry these. */
+  faxes?: string[]
+  /** Human-readable lines, e.g. "Monday – Friday: 8:00 am – 5:00 pm". */
+  hours?: string[]
+  /** Structured hours from JSON-LD (24h "HH:MM"). */
+  openingHours?: Array<{ dayOfWeek: string[]; opens: string; closes: string }>
 }
 
 /** Raw scoring inputs — our addition (audit.py discarded these). */
@@ -580,6 +586,8 @@ export interface SocialProfileMetrics {
   categories?: string[]
   /** GBP business hours present. */
   hoursListed?: boolean
+  /** GBP hours as listed, e.g. "Monday: 8:00 AM – 5:00 PM". */
+  weekdayHours?: string[]
   /** Recency signal, e.g. "posted 3 weeks ago". */
   lastActivity?: string | null
   /** LinkedIn company vs. personal page. */
@@ -651,6 +659,8 @@ export interface PlaceDetails {
   businessStatus: string | null
   categories: string[]
   hoursListed: boolean
+  /** Places `weekdayDescriptions`, e.g. "Monday: 8:00 AM – 5:00 PM". */
+  weekdayHours?: string[]
   mapsUri: string | null
 }
 

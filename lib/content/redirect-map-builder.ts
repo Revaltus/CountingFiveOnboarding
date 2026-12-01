@@ -9,6 +9,7 @@ type ConfirmedSitemapEntry = {
   title: string
   parent?: string
   status?: string  // 'new' | 'update' | 'existing' | 'redirect' | 'consolidate'
+  movedFrom?: string
 }
 
 export type RedirectIssue = {
@@ -90,6 +91,14 @@ export function buildRedirectsCsv(
       .filter((u): u is string => !!u)
   )
 
+  // Existing pages that moved under a parent hub: old path → new path.
+  const movedTo = new Map<string, string>()
+  for (const e of confirmedSitemap ?? []) {
+    const from = e.movedFrom ? sanitizeUrl(e.movedFrom) : undefined
+    const to = sanitizeUrl(e.url)
+    if (from && to && from !== to) movedTo.set(from.toLowerCase(), to)
+  }
+
   const rows: string[] = []
 
   for (const entry of currentSitemap) {
@@ -98,7 +107,7 @@ export function buildRedirectsCsv(
     if (entry.live === false) continue
 
     const oldUrl = entry.url.trim()
-    const newUrl = sanitizeUrl(entry.new_url)
+    const newUrl = sanitizeUrl(entry.new_url) ?? movedTo.get((sanitizeUrl(oldUrl) ?? '').toLowerCase())
 
     const isRedirectAction =
       entry.action === 'redirect' || entry.action === 'consolidate'

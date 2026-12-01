@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireSessionAccess } from '@/lib/auth/access'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Generic progress poll for any task_progress row. Gated by the row's session
 // via requireSessionAccess (admin/manager/editor) — the id itself is an

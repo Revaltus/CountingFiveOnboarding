@@ -3,15 +3,16 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { DefaultChatTransport, type TextUIPart } from 'ai'
 import { useChat } from '@ai-sdk/react'
 import Image from 'next/image'
-import Link from 'next/link'
 import MessageBubble from './MessageBubble'
 import FileUploadButton from './FileUploadButton'
+import StaffNextStep from './StaffNextStep'
 import type { Database } from '@/types/database'
 import { latestProgressNote } from '@/lib/ai/progress-note'
 
 // Only the fields the chat actually reads — the parent server component passes
 // just these instead of the whole sessions row (schema_data, gap_list, …).
-type Session = Pick<Database['public']['Tables']['sessions']['Row'], 'current_phase'>
+type Session = Pick<Database['public']['Tables']['sessions']['Row'], 'current_phase'> &
+  Partial<Pick<Database['public']['Tables']['sessions']['Row'], 'status'>>
 
 const PHASE_LABELS: Record<number, string> = {
   0: 'Getting started',
@@ -51,6 +52,9 @@ export default function ChatInterface({
 }) {
   const [input, setInput] = useState('')
   const [currentPhase, setCurrentPhase] = useState(initialSession.current_phase)
+  const [sessionStatus, setSessionStatus] = useState<string | null>(initialSession.status ?? null)
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState('')
   const [isAdmin, setIsAdmin] = useState(viewerIsAdmin ?? false)
   const [isStaffMode, setIsStaffMode] = useState(initialIsStaffMode)
   const [staffPanelOpen, setStaffPanelOpen] = useState(false)
@@ -135,7 +139,10 @@ export default function ChatInterface({
     if (status !== 'ready' || messages.length === 0) return
     fetch(`/api/sessions/${sessionId}/phase`)
       .then(r => r.json())
-      .then((data: { phase?: number }) => { if (typeof data.phase === 'number') setCurrentPhase(data.phase) })
+      .then((data: { phase?: number; status?: string }) => {
+        if (typeof data.phase === 'number') setCurrentPhase(data.phase)
+        if (typeof data.status === 'string') setSessionStatus(data.status)
+      })
       .catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])
@@ -194,7 +201,28 @@ export default function ChatInterface({
 
   const totalPhases = 7
   const progressPct = Math.round((currentPhase / totalPhases) * 100)
-  const isComplete = currentPhase >= totalPhases
+  // Staff sessions can also be completed/approved from the session page.
+  const isComplete = currentPhase >= totalPhases || sessionStatus === 'completed' || sessionStatus === 'approved'
+
+  // Fallback for when the agent never fires the final phase advance: an admin
+  // can close out onboarding by hand once the assets phase is reached.
+  async function finishOnboarding() {
+    if (finishing) return
+    if (!confirm('Finish onboarding now? The chat closes and the profile moves to approval.')) return
+    setFinishing(true)
+    setFinishError('')
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/complete`, { method: 'POST' })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok && data.error !== 'Session already completed') throw new Error(data.error ?? `HTTP ${res.status}`)
+      setCurrentPhase(totalPhases)
+      setSessionStatus('completed')
+    } catch (err) {
+      setFinishError(err instanceof Error ? err.message : 'Could not finish onboarding')
+    } finally {
+      setFinishing(false)
+    }
+  }
   const phaseLabel = isStaffMode
     ? STAFF_PHASE_LABELS[currentPhase] ?? ''
     : PHASE_LABELS[currentPhase] ?? ''
@@ -268,6 +296,7 @@ export default function ChatInterface({
             </p>
             <textarea
               value={staffNote}
+              aria-label="Staff mode note"
               aria-describedby="staff-note-help"
               onChange={e => setStaffNote(e.target.value)}
               disabled={staffSubmitting}
@@ -369,22 +398,12 @@ export default function ChatInterface({
       <div className="border-t border-border-default bg-surface-card px-4 py-4 flex-shrink-0">
         {isComplete ? (
           isStaffMode ? (
-            <div className="max-w-2xl mx-auto text-center py-2 flex flex-col items-center gap-3">
-              <div>
-                <p className="text-base font-heading font-semibold text-brand-navy">
-                  Onboarding complete — the profile is captured and the session is marked ready.
-                </p>
-                <p className="text-text-secondary text-sm font-body mt-1">
-                  Review it, add any remaining files, and approve it for content generation on the session page.
-                </p>
-              </div>
-              <Link
-                href={`/admin/sessions/${sessionId}`}
-                className="bg-brand-cyan text-text-inverse font-heading font-semibold text-sm px-6 py-3 rounded-pill shadow-cyan-base transition-all duration-150 hover:-translate-y-px hover:bg-brand-cyan-dark hover:shadow-cyan-glow active:scale-95"
-              >
-                Open session →
-              </Link>
-            </div>
+            <StaffNextStep
+              sessionId={sessionId}
+              status={sessionStatus}
+              isAdmin={isAdmin}
+              onApproved={() => setSessionStatus('approved')}
+            />
           ) : (
             <div className="max-w-2xl mx-auto text-center py-2">
               <p className="text-base font-heading font-semibold text-brand-navy">
@@ -397,6 +416,22 @@ export default function ChatInterface({
           )
         ) : (
         <div className="max-w-2xl mx-auto flex flex-col gap-2">
+          {isStaffMode && isAdmin && currentPhase >= 5 && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-brand-cyan/30 bg-brand-cyan/5 px-3 py-2">
+              <p className="text-xs font-body text-text-secondary">
+                Covered everything? Finish onboarding to move on to approval and content generation.
+              </p>
+              <button
+                type="button"
+                onClick={finishOnboarding}
+                disabled={finishing || isLoading}
+                className="shrink-0 border border-brand-cyan text-brand-cyan font-heading font-semibold text-xs px-3.5 py-1.5 rounded-pill transition-colors hover:bg-brand-cyan/10 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {finishing ? 'Finishing…' : 'Finish onboarding'}
+              </button>
+            </div>
+          )}
+          {finishError && <p className="text-xs font-body text-error px-1">{finishError}</p>}
           {currentPhase >= 5 && (
             <div>
               <FileUploadButton

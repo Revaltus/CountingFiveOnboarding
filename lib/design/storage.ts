@@ -5,11 +5,11 @@
 import sharp from 'sharp'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const SCREENSHOT_MAX_EDGE = 1568
 const BUCKET = 'session-assets'
 const SIGNED_URL_TTL = 3600
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SEGMENT_RE = /^[a-z0-9][a-z0-9._-]*$/i
 // A 1440×900@2x screenshot is ~5M px; 40M leaves headroom while bounding
 // decode memory against a maliciously huge image.

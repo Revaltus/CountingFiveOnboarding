@@ -20,7 +20,7 @@ export interface CategoryCreateResponse {
 
 export interface CategoriesPatchRequest {
   categories: Array<{ id: string; name: string; slug: string; description?: string }>
-  sha: string
+  sha: string | null
 }
 export interface CategoriesPatchResponse {
   categories: BlogCategory[]

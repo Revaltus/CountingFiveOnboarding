@@ -116,21 +116,26 @@ export default function MeasurementSetupEditor({
   }
 
   async function toggle(key: ChecklistKey, done: boolean) {
-    const res = await fetch(`/api/sessions/${sessionId}/measurement`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, done }),
-    })
-    const data = await res.json()
-    if (res.ok) setChecklist(data.checklist as ChecklistState)
-    else setMessage({ kind: 'err', text: data?.error ?? 'Checklist update failed' })
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/measurement`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, done }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { checklist?: ChecklistState; error?: string }
+      if (res.ok && data.checklist) setChecklist(data.checklist)
+      else setMessage({ kind: 'err', text: data.error ?? 'Checklist update failed' })
+    } catch {
+      setMessage({ kind: 'err', text: 'Checklist update failed' })
+    }
   }
 
   const repo = REPO_STATE_TEXT[repoState]
   const field = (k: keyof Form & string, label: string, placeholder: string, hint?: string) => (
     <div>
-      <label className={labelCls}>{label}</label>
+      <label htmlFor={`ms-${k}`} className={labelCls}>{label}</label>
       <input
+        id={`ms-${k}`}
         value={form[k] as string}
         onChange={(e) => set(k, e.target.value as Form[typeof k])}
         placeholder={placeholder}
@@ -184,6 +189,7 @@ export default function MeasurementSetupEditor({
         {form.socialProfiles.map((p, i) => (
           <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_1fr_auto] sm:items-center">
             <select
+              aria-label={`Social profile ${i + 1} platform`}
               value={p.platform}
               onChange={(e) =>
                 set('socialProfiles', form.socialProfiles.map((x, j) => (j === i ? { ...x, platform: e.target.value as SocialPlatform } : x)))
@@ -197,6 +203,7 @@ export default function MeasurementSetupEditor({
               ))}
             </select>
             <input
+              aria-label={`Social profile ${i + 1} URL`}
               value={p.url}
               onChange={(e) => set('socialProfiles', form.socialProfiles.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
               placeholder="https://www.linkedin.com/company/…"
@@ -236,7 +243,7 @@ export default function MeasurementSetupEditor({
                 onChange={(e) => set('shortLinks', form.shortLinks.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))}
                 placeholder={{ code: 'li-2026-12-a', to: '/services/tax', source: 'linkedin', campaign: 'campaign (optional)' }[k]}
                 className={inputCls}
-                aria-label={k}
+                aria-label={`Short link ${i + 1} ${{ code: 'code', to: 'destination', source: 'source', campaign: 'campaign' }[k]}`}
               />
             ))}
             <button

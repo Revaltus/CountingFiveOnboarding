@@ -5,10 +5,9 @@ import { readJsonBody } from '@/app/api/_json'
 import sharp from 'sharp'
 import { buildLogoPalette, NEUTRAL_PALETTE, pickLogoBrandColors, pickRasterBrandColors } from '@/lib/content/derive-palette'
 import { extractSvgColorWeights } from '@/lib/content/svg-colors'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type { PaletteData, PaletteSwatch } from '@/types/palette'
 

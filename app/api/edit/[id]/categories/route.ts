@@ -94,14 +94,15 @@ export async function PATCH(req: Request, { params }: Params) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
-  if (!Array.isArray(body?.categories) || typeof body.sha !== 'string' || !body.sha) {
+  // sha is null when categories.json exists only on main (no draft copy yet).
+  if (!Array.isArray(body?.categories) || (body.sha !== null && (typeof body.sha !== 'string' || !body.sha))) {
     return NextResponse.json({ error: 'categories and sha required' }, { status: 400 })
   }
   try {
     const { file, sha, corrupt } = await loadCategories(ctx.githubRepo)
     if (corrupt) return NextResponse.json({ error: CORRUPT_MESSAGE }, { status: 422 })
     if (!file) return NextResponse.json({ error: 'No categories to update' }, { status: 400 })
-    if (sha !== body.sha) return NextResponse.json({ error: STALE_MESSAGE }, { status: 409 })
+    if (sha !== (body.sha ?? null)) return NextResponse.json({ error: STALE_MESSAGE }, { status: 409 })
 
     const incomingIds = body.categories.map((c) => c?.id)
     const currentIds = new Set(file.categories.map((c) => c.id))

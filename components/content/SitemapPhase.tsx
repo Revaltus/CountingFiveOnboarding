@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import SitemapSection from './SitemapSection'
+import { normalizeSitemapHierarchy } from '@/lib/content/sitemap-hierarchy'
 import type { ReadinessReport } from '@/lib/content/content-readiness'
 import type { PageDirectiveBadge } from '@/lib/content/directive-pipeline'
 
@@ -15,6 +16,17 @@ type SitemapPage = {
   status: 'new' | 'update' | 'existing'
   parent?: string
   notes?: string
+  movedFrom?: string
+}
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+
+const AUTOSAVE_DELAY_MS = 1000
+
+const stripKey = (p: SitemapPage): Omit<SitemapPage, '_key'> => {
+  const { _key, ...rest } = p // _key is client-only identity; never persist it
+  void _key
+  return rest
 }
 
 type SectionGroup = {
@@ -78,6 +90,10 @@ export default function SitemapPhase({
   const [saving, setSaving] = useState(false)
   const [proposing, setProposing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // True once the operator edits; drives the debounced draft autosave.
+  const [dirty, setDirty] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const [hasDraft, setHasDraft] = useState(false)
 
   const loadSitemap = useCallback(async () => {
     try {
@@ -87,6 +103,7 @@ export default function SitemapPhase({
       setPages((data.pages ?? []).map((p: Omit<SitemapPage, '_key'>) => ({ ...p, _key: crypto.randomUUID() })))
       setReadiness(data.readiness ?? null)
       setDirectiveBadges(data.directiveBadges ?? {})
+      setHasDraft(!!data.draft)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
     } finally {
@@ -102,9 +119,79 @@ export default function SitemapPhase({
     void loadSitemap()
   }, [loadSitemap])
 
+  // Saves run one at a time, in order, so a slow earlier PUT can never land
+  // after (and overwrite) a newer one.
+  const saveChain = useRef<Promise<void>>(Promise.resolve())
+  const pagesRef = useRef(pages)
+  const dirtyRef = useRef(dirty)
+  useEffect(() => {
+    pagesRef.current = pages
+    dirtyRef.current = dirty
+  }, [pages, dirty])
+
+  const queueSave = useCallback((list: SitemapPage[]) => {
+    const body = JSON.stringify({ pages: list.map(stripKey) })
+    setSaveState('saving')
+    saveChain.current = saveChain.current.then(() =>
+      fetch(`/api/content-jobs/${contentJobId}/sitemap`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      })
+        .then(res => {
+          setSaveState(res.ok ? 'saved' : 'error')
+          if (res.ok) setHasDraft(true)
+        })
+        .catch(() => setSaveState('error')),
+    )
+  }, [contentJobId])
+
+  // Debounced autosave. Normalizing the hierarchy (children follow their
+  // parent's URL) waits for the same idle moment so it never fights typing.
+  useEffect(() => {
+    if (!dirty) return
+    const timer = setTimeout(() => {
+      const normalized = normalizeSitemapHierarchy(pages)
+      setPages(normalized)
+      setDirty(false)
+      queueSave(normalized)
+    }, AUTOSAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [dirty, pages, queueSave])
+
+  // Leaving with an edit still inside the debounce window: send it anyway.
+  useEffect(() => {
+    const flush = () => {
+      if (!dirtyRef.current) return
+      const body = JSON.stringify({ pages: normalizeSitemapHierarchy(pagesRef.current).map(stripKey) })
+      // keepalive bodies are capped near 64KB; a bigger one goes as a normal
+      // request (survives in-app navigation, may not survive a tab close).
+      void fetch(`/api/content-jobs/${contentJobId}/sitemap`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: body.length < 60_000,
+      }).catch(() => {})
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [contentJobId])
+
+  // Before Confirm / Regenerate: drop the pending autosave and let in-flight
+  // saves finish so none lands after the next step.
+  const settleSaves = async () => {
+    setDirty(false)
+    dirtyRef.current = false
+    await saveChain.current
+  }
+
   const groups = groupBySections(pages)
 
   const handleSectionUpdate = (sectionUrl: string, updatedPages: SitemapPage[]) => {
+    setDirty(true)
     setPages(prev => {
       // Replace this section's pages BY STABLE KEY, in place — never reorder the
       // flat array (that churned row indices and dropped input focus per
@@ -119,12 +206,30 @@ export default function SitemapPhase({
         .filter(p => !oldKeys.has(p._key) || updatedByKey.has(p._key))
         .map(p => updatedByKey.get(p._key) ?? p)
       const added = updatedPages.filter(p => !prevKeys.has(p._key))
-      return [...kept, ...added]
+      // A page whose URL changed takes its children along: re-point their
+      // parent so the hierarchy survives the rename.
+      const prevByKey = new Map(prev.map(p => [p._key, p]))
+      const renames = new Map<string, string>()
+      for (const p of updatedPages) {
+        const before = prevByKey.get(p._key)
+        if (before && before.url !== p.url) renames.set(before.url, p.url)
+      }
+      const next = [...kept, ...added]
+      if (!renames.size) return next
+      return next.map(p => {
+        const before = prevByKey.get(p._key)
+        const moved = before && before.url !== p.url && (p.status === 'update' || p.status === 'existing')
+          ? { ...p, movedFrom: p.movedFrom ?? before.url }
+          : p
+        return moved.parent && renames.has(moved.parent) ? { ...moved, parent: renames.get(moved.parent) } : moved
+      })
     })
   }
 
   const regenerateWithAI = async () => {
+    if ((hasDraft || dirty) && !confirm('Regenerating replaces the page list with a fresh AI proposal and discards your edits. Pages you removed stay removed. Continue?')) return
     setProposing(true)
+    await settleSaves()
     setError(null)
     try {
       const res = await fetch(`/api/content-jobs/${contentJobId}/sitemap/propose`, {
@@ -154,13 +259,10 @@ export default function SitemapPhase({
     }
 
     setSaving(true)
+    await settleSaves()
     setError(null)
     try {
-      const payload = pages.map((p) => {
-        const { _key, ...rest } = p // _key is client-only identity; never persist it
-        void _key
-        return rest
-      })
+      const payload = normalizeSitemapHierarchy(pages).map(stripKey)
       const res = await fetch(`/api/content-jobs/${contentJobId}/sitemap`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -202,8 +304,11 @@ export default function SitemapPhase({
             {newCount} new · {updateCount} updates · {existingCount} existing
           </span>
         </div>
-        <div className="text-xs font-body text-text-muted">
-          ~{estCalls} API calls · Est. ${estCost}
+        <div className="flex items-center gap-3 text-xs font-body text-text-muted">
+          {saveState === 'saving' && <span>Saving edits…</span>}
+          {saveState === 'saved' && !dirty && <span className="text-success">Edits saved</span>}
+          {saveState === 'error' && <span className="text-error">Couldn&apos;t save edits — keep this tab open and try another change</span>}
+          <span>~{estCalls} API calls · Est. ${estCost}</span>
         </div>
       </div>
 

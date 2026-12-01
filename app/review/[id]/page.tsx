@@ -3,8 +3,7 @@ import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import ClientReviewList from '@/components/content/ClientReviewList'
 import type { SessionSchema } from '@/types/session-schema'
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE as UUID_REGEX } from '@/lib/validation/uuid'
 
 export default async function ReviewPage({
   params,

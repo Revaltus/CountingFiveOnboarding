@@ -119,6 +119,7 @@ function gbpFromPlaces(details: PlaceDetails, onpageUrl: string | null): SocialP
     reviewCount: details.reviewCount,
     categories: details.categories,
     hoursListed: details.hoursListed,
+    weekdayHours: details.weekdayHours?.length ? details.weekdayHours : undefined,
   }
   const status: ProfileStatus = details.businessStatus === 'CLOSED_PERMANENTLY' ? 'dormant' : 'active'
 

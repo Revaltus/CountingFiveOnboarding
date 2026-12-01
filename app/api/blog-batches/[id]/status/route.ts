@@ -3,10 +3,9 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, getAccessibleSessionIds } from '@/lib/auth/access'
 import { summarizeCritic } from '@/lib/content/critic-review'
 import type { SessionSchema } from '@/types/session-schema'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type BlogBatchTargetStatus = 'pending' | 'generating' | 'complete' | 'error' | 'skipped'
 

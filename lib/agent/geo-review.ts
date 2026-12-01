@@ -1,4 +1,5 @@
 import type { SessionSchema } from '@/types/session-schema'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 export type GeoScope = 'local' | 'regional' | 'national'
 export type GeoAreaInput = { city: string; county?: string; state?: string; primary?: boolean }
@@ -67,12 +68,7 @@ export function applyGeoReview(
 
   next.business = business
   next._meta = {
-    ...(next._meta ?? {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    }),
+    ...(next._meta ?? defaultMeta()),
     geo_review: {
       reviewedAt,
       scope: input.scope,

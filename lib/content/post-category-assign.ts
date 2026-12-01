@@ -3,7 +3,8 @@
 // otherwise categories.json is seeded if needed and the post is classified.
 import type { SessionSchema } from '@/types/session-schema'
 import { DRAFT_BRANCH, FileNotFoundError, readFile } from '@/lib/github/repo-files'
-import { readPostCategoryIds } from './blog-categories'
+import { CATEGORY_ID_RE, readPostCategoryIds } from './blog-categories'
+import { MAX_POST_CATEGORIES } from './category-slug'
 import { ensureSeeded, type Actor } from './blog-categories-repo'
 import { classifyPostCategories } from './post-category-classifier'
 import { HELPER_CALL_CAP_MS, msUntil } from './generation-budget'
@@ -31,7 +32,8 @@ export async function resolvePostCategories(args: {
   if (args.existingPath) {
     try {
       const blob = await readFile(args.githubRepo, args.existingPath, DRAFT_BRANCH)
-      const ids = readPostCategoryIds(blob.content)
+      // Hand-edited frontmatter can carry malformed or too many ids.
+      const ids = [...new Set(readPostCategoryIds(blob.content).filter((id) => CATEGORY_ID_RE.test(id)))].slice(0, MAX_POST_CATEGORIES)
       if (ids.length > 0) return ids
     } catch (err) {
       // Any other read failure propagates: classifying here could overwrite

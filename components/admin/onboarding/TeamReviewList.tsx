@@ -10,15 +10,21 @@ export type TeamReviewPayload = { keep: string[]; remove: string[]; add: { name:
 // AuditReview can fold it into the consolidated submit.
 export default function TeamReviewList({
   members,
+  initial,
   onChange,
 }: {
   members: ReviewTeamMember[]
+  // A restored (autosaved) decision set; overrides the suggestions.
+  initial?: TeamReviewPayload
   onChange: (payload: TeamReviewPayload) => void
 }) {
   const [decisions, setDecisions] = useState<Record<string, 'keep' | 'remove'>>(
-    () => Object.fromEntries(members.map((m) => [m.name, m.suggestion?.decision ?? 'keep'])),
+    () => Object.fromEntries(members.map((m) => [
+      m.name,
+      initial ? (initial.remove.includes(m.name) ? 'remove' : 'keep') : (m.suggestion?.decision ?? 'keep'),
+    ])),
   )
-  const [added, setAdded] = useState<{ name: string; title?: string }[]>([])
+  const [added, setAdded] = useState<{ name: string; title?: string }[]>(initial?.add ?? [])
   const [newName, setNewName] = useState('')
   const [newTitle, setNewTitle] = useState('')
 
@@ -109,6 +115,7 @@ export default function TeamReviewList({
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMember() } }}
+          aria-label="New team member name"
           placeholder="Add a team member…"
           className="flex-1 border border-border-default rounded-lg px-3 py-1.5 text-sm font-body bg-surface-card focus:outline-none focus:border-brand-cyan"
         />
@@ -116,6 +123,7 @@ export default function TeamReviewList({
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMember() } }}
+          aria-label="New team member title"
           placeholder="Title (optional)"
           className="w-40 border border-border-default rounded-lg px-3 py-1.5 text-sm font-body bg-surface-card focus:outline-none focus:border-brand-cyan"
         />

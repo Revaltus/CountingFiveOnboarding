@@ -3,10 +3,9 @@ import { internalError } from '@/lib/api/errors'
 import { resolveEditContext } from '../../../_helpers'
 import { createServerClient } from '@/lib/supabase/server'
 import { isContentType } from '@/lib/content/content-types'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface PatchBody {
   status?: 'approved' | 'dismissed' | 'suggested'

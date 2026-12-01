@@ -1,6 +1,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import type { GapItem } from '@/types/gap-item'
 import { syncReviewExclusions } from './review-exclusions'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 // A per-niche page-vs-block decision + audit source from the Audit Review step.
 // `pageTreatment: 'exclude'` is folded into the drop set (equivalent to a legacy
@@ -120,12 +121,7 @@ export function applyNicheReview(
   const keptNames = niches.filter((n) => n?.status !== 'dropped' && n?.name).map((n) => n.name)
 
   next._meta = {
-    ...(next._meta ?? {
-      phase3_completed_chunks: [],
-      phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-      phase4_flagged_for_followup: [],
-      admin_overrides: {},
-    }),
+    ...(next._meta ?? defaultMeta()),
     niche_review: {
       reviewedAt,
       kept: keptNames,

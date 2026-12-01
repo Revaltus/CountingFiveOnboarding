@@ -2,10 +2,9 @@ import { NextResponse } from 'next/server'
 import { internalError } from '@/lib/api/errors'
 import { resolveEditContext } from '../../../_helpers'
 import { createServerClient } from '@/lib/supabase/server'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function DELETE(
   _req: Request,

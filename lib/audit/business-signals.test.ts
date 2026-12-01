@@ -82,3 +82,59 @@ describe('extractBusinessSignals', () => {
     expect(s.socialLinks.some((l) => l.includes('acme.example/contact'))).toBe(false)
   })
 })
+
+describe('extractBusinessSignals — fax and hours', () => {
+  it('reads JSON-LD faxNumber, openingHours text and openingHoursSpecification', () => {
+    const html = `<html><head><script type="application/ld+json">
+      {"@type":"AccountingService","name":"Acme","telephone":"555-123-4567","faxNumber":"555-123-9999",
+       "openingHours":"Mo-Fr 08:00-17:00",
+       "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":"https://schema.org/Saturday","opens":"9:00","closes":"12:00"}]}
+    </script></head><body></body></html>`
+    const s = extractBusinessSignals([page(html)])
+    expect(s.faxes).toEqual(['555-123-9999'])
+    expect(s.phones.some((p) => p.includes('9999'))).toBe(false)
+    expect(s.openingHours).toEqual([
+      { dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:00', closes: '17:00' },
+      { dayOfWeek: ['Saturday'], opens: '09:00', closes: '12:00' },
+    ])
+  })
+
+  it('finds a labelled fax and hours lines in the footer and keeps the fax out of phones', () => {
+    const html = `<html><body><main>Welcome</main><footer>
+      <p>Phone: <a href="tel:5551234567">(555) 123-4567</a></p>
+      <p>Fax: (555) 123-9999</p>
+      <p>Office Hours: Monday – Friday: 8:00 am – 5:00 pm<br>Saturday: By appointment</p>
+    </footer></body></html>`
+    const s = extractBusinessSignals([page(html)])
+    expect(s.faxes).toEqual(['(555) 123-9999'])
+    expect(s.phones).toHaveLength(1)
+    expect(s.hours).toEqual(['Monday – Friday: 8:00 am – 5:00 pm', 'Saturday: By appointment'])
+  })
+
+  it('treats a tel: link labelled Fax as a fax', () => {
+    const html = `<html><body><p>Fax: <a href="tel:5551239999">555.123.9999</a></p></body></html>`
+    const s = extractBusinessSignals([page(html)])
+    expect(s.faxes).toEqual(['5551239999'])
+    expect(s.phones).toEqual([])
+  })
+})
+
+describe('extractBusinessSignals — robustness', () => {
+  it('survives a malformed tel: escape', () => {
+    const s = extractBusinessSignals([page('<html><body><a href="tel:%E0%A4%A">Call</a></body></html>')])
+    expect(s.phones).toEqual([])
+  })
+
+  it('keeps a shared Phone/Fax number as a phone, not a fax', () => {
+    const s = extractBusinessSignals([page('<html><body><footer><p>Phone/Fax: (555) 123-4567</p></footer></body></html>')])
+    expect(s.faxes).toEqual([])
+    expect(s.phones).toHaveLength(1)
+  })
+
+  it('ignores hours-like text in blog copy but reads the footer', () => {
+    const html = `<html><body><main><p>Join our webinar Tuesday: 9:00 am – 10:00 am</p></main>
+      <footer>Hours: Monday – Friday: 8 am – 5 pm</footer></body></html>`
+    const s = extractBusinessSignals([page(html, 'https://acme.example/blog/webinar')])
+    expect(s.hours).toEqual(['Monday – Friday: 8 am – 5 pm'])
+  })
+})

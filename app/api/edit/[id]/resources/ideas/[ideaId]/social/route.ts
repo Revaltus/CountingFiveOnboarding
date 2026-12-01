@@ -2,11 +2,10 @@ import { after, NextResponse } from 'next/server'
 import { resolveEditContext } from '../../../../_helpers'
 import { createServerClient } from '@/lib/supabase/server'
 import { generateSocialContent } from '@/lib/content/social-generator'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(
   _req: Request,

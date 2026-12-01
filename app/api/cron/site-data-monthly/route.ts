@@ -69,9 +69,11 @@ export async function GET(req: Request) {
         const url = sess!.live_site_url!
         const { data: row, error: insErr } = await supabase
           .from('visibility_reports')
-          .insert({ session_id: c.session_id, url, domain: normalizeDomain(url), is_live_domain: isLiveHost(url), period_month: `${month}-01` })
+          .insert({ session_id: c.session_id, url, domain: normalizeDomain(url), is_live_domain: isLiveHost(url), period_month: `${month}-01`, auto_draft: true })
           .select('id')
           .single()
+        // 23505: an overlapping invocation already drafted this month.
+        if (insErr?.code === '23505') continue
         if (insErr || !row) throw new Error(insErr?.message ?? 'insert failed')
         drafted.push(c.session_id)
         // If this fails the row stays queued; tomorrow's run re-triggers it (rescueRun).

@@ -24,6 +24,7 @@ import type { Database, Json } from '@/types/database'
 import { asJson } from '@/lib/supabase/json-typed'
 import { referencedAttachmentIds, versionScreenshotPathSet } from './chat-store'
 import { removeDesignPaths } from './storage'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const DESIGN_ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000
 export const DEAD_RUN_RENDER_MIN_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -34,7 +35,6 @@ export const MAX_DEAD_RUNS_PER_SWEEP = 10
 const MAX_LIST_PAGES = 3
 const PAGE = 1000
 const HOUR_MS = 60 * 60 * 1000
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ATTACHMENT_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$/i
 export const DEAD_RUN_STATUSES = ['error', 'cancelled'] as const
 

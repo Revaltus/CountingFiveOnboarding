@@ -1,5 +1,6 @@
 import type { SessionSchema } from '@/types/session-schema'
 import { arr } from '@/lib/content/schema-coerce'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 const norm = (s: string): string => s.trim().toLowerCase()
 
@@ -71,12 +72,7 @@ export function syncReviewExclusions(next: SessionSchema): void {
 
   if (nextTracked.length > 0 || tracked.size > 0) {
     next._meta = {
-      ...(next._meta ?? {
-        phase3_completed_chunks: [],
-        phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-        phase4_flagged_for_followup: [],
-        admin_overrides: {},
-      }),
+      ...(next._meta ?? defaultMeta()),
       review_exclusions: nextTracked,
     }
   }

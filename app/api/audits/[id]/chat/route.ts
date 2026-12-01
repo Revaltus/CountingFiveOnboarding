@@ -13,10 +13,10 @@ import { logAndFormatAiStreamError } from '@/lib/ai/ai-error'
 import type { AuditResult } from '@/types/audit-result'
 import { z } from 'zod'
 import { NextResponse } from 'next/server'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_MESSAGES_PER_HOUR = 60
 
 export async function POST(

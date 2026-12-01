@@ -28,7 +28,7 @@ export interface NotesModel {
   }
   services?: Array<{ name?: string; description?: string; offerings?: string[]; keywords?: string[] }>
   niches?: Array<{ name?: string; description?: string; valueProp?: string; customerTrigger?: string; keywords?: string[]; revenueBand?: string; businessStage?: string; decisionMaker?: string }>
-  locations?: Array<{ name?: string; street?: string; city?: string; state?: string; zip?: string; phone?: string; email?: string }>
+  locations?: Array<{ name?: string; street?: string; city?: string; state?: string; zip?: string; phone?: string; fax?: string; email?: string; hours?: Array<{ days: string; hours: string }> }>
   team?: Array<{ name?: string; title?: string; bio?: string }>
   clientPortals?: Array<{ label?: string; url?: string; description?: string; category?: string }>
   culture?: { missionVisionValues?: string; teamDescription?: string; socialMediaChannels?: string[] }
@@ -65,7 +65,8 @@ export function validateNotesModel(parsed: unknown): NotesModel | null {
     niches: asObjArr(p.niches).map((n) => ({ name: asStr(n.name), description: asStr(n.description), valueProp: asStr(n.valueProp), customerTrigger: asStr(n.customerTrigger), keywords: asStrArr(n.keywords), revenueBand: asStr(n.revenueBand), businessStage: asStr(n.businessStage), decisionMaker: asStr(n.decisionMaker) })),
     locations: asObjArr(p.locations).map((l) => ({
       name: asStr(l.name), street: asStr(l.street), city: asStr(l.city), state: asStr(l.state),
-      zip: asStr(l.zip), phone: asStr(l.phone), email: asStr(l.email),
+      zip: asStr(l.zip), phone: asStr(l.phone), fax: asStr(l.fax), email: asStr(l.email),
+      hours: asObjArr(l.hours).map((h) => ({ days: asStr(h.days), hours: asStr(h.hours) })).filter((h) => h.days && h.hours),
     })),
     team: asObjArr(p.team).map((t) => ({ name: asStr(t.name), title: asStr(t.title), bio: asStr(t.bio) })),
     clientPortals: asObjArr(p.clientPortals).map((cp) => ({ label: asStr(cp.label), url: asStr(cp.url), description: asStr(cp.description), category: asStr(cp.category) })),
@@ -169,7 +170,7 @@ function candidates(model: NotesModel): Candidate[] {
   const team = (model.team ?? []).filter((t) => t.name)
   if (team.length) out.push({ path: 'team', label: `Team (${team.length})`, value: team.map((t) => ({ name: t.name!, title: t.title ?? '', certifications: [], bio: t.bio ?? '', specializations: [] })) })
   const locations = (model.locations ?? []).filter((l) => l.name || l.street || l.city)
-  if (locations.length) out.push({ path: 'locations', label: `Locations (${locations.length})`, value: locations.map((l) => ({ name: l.name ?? '', street: l.street ?? '', line2: '', city: l.city ?? '', state: l.state ?? '', zip: l.zip ?? '', phone: l.phone ?? '', fax: '', email: l.email ?? '', hours: {} })) })
+  if (locations.length) out.push({ path: 'locations', label: `Locations (${locations.length})`, value: locations.map((l) => ({ name: l.name ?? '', street: l.street ?? '', line2: '', city: l.city ?? '', state: l.state ?? '', zip: l.zip ?? '', phone: l.phone ?? '', fax: l.fax ?? '', email: l.email ?? '', hours: Object.fromEntries((l.hours ?? []).map((h) => [h.days, h.hours])) })) })
   const clientPortals = (model.clientPortals ?? []).filter((p) => p.label && p.url)
   if (clientPortals.length) out.push({ path: 'clientPortals', label: `Client portals (${clientPortals.length})`, value: clientPortals.map((p) => {
     const base: Record<string, unknown> = { label: p.label!, url: p.url! }
@@ -348,7 +349,7 @@ Return a JSON object with this exact shape (omit any field/array you can't fill 
   "business": { "name": string, "tagline": string, "customerDescription": string, "differentiators": string, "foundingYear": string, "firmHistory": string, "idealClients": string[], "geographicScope": string, "customerNeeds": string, "howClientsFind": string, "pricing": string, "growthGoals": string, "serviceAreas": [ { "city": string, "county": string, "state": string } ], "targetKeywords": string[], "contentEmphasis": string[], "contentExclusions": string[], "clientSuccessStories": string[] },
   "services": [ { "name": string, "description": string, "offerings": string[], "keywords": string[] } ],
   "niches": [ { "name": string, "description": string, "valueProp": string, "customerTrigger": string, "keywords": string[], "revenueBand": string, "businessStage": string, "decisionMaker": string } ],
-  "locations": [ { "name": string, "street": string, "city": string, "state": string, "zip": string, "phone": string, "email": string } ],
+  "locations": [ { "name": string, "street": string, "city": string, "state": string, "zip": string, "phone": string, "fax": string, "email": string, "hours": [ { "days": string, "hours": string } ] } ],
   "team": [ { "name": string, "title": string, "bio": string } ],
   "clientPortals": [ { "label": string, "url": string, "description": string, "category": string } ],
   "culture": { "missionVisionValues": string, "teamDescription": string, "socialMediaChannels": string[] },

@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 // Force-clears the `processing` lock so a rep can recover a chat that got stuck
 // on a mid-stream failure the callbacks couldn't unlock (e.g. a hard function

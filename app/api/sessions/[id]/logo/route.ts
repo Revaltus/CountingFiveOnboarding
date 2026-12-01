@@ -3,11 +3,10 @@ import { createServerClient } from '@/lib/supabase/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { validateLogoUpload } from '@/lib/assets/logo-upload'
 import { replaceSessionLogoRow } from '@/lib/assets/replace-session-logo'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Confirm step for a client logo that was uploaded DIRECTLY to Supabase Storage
 // via a presigned URL (so it bypasses Vercel's 4.5MB function-body cap). Given

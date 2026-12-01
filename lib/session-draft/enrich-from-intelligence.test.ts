@@ -84,10 +84,10 @@ describe('enrichSchemaFromIntelligence — audit carry-over', () => {
     expect(np?.associations).toEqual(['TXCPA'])
   })
 
-  it('seeds hosting and registration date into typed technical fields', () => {
+  it('seeds the registration date but not hosting into technical fields', () => {
     const s = baseSchema()
     enrichSchemaFromIntelligence(s, intel())
-    expect(s.technical?.hostingProvider).toBe('WP Engine')
+    expect(s.technical && 'hostingProvider' in s.technical).toBe(false)
     expect(s.technical?.registrationDate).toBe('2008-04-01')
   })
 

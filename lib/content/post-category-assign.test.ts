@@ -44,9 +44,9 @@ describe('resolvePostCategories', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('re-draft keeps the existing post categories and skips classification', async () => {
-    readFile.mockResolvedValue({ content: '---\ntitle: "T"\ncategories: [c-9]\n---\nBody\n', sha: 'x', path: 'content/posts/a.md' })
+    readFile.mockResolvedValue({ content: '---\ntitle: "T"\ncategories: [c-0000a9]\n---\nBody\n', sha: 'x', path: 'content/posts/a.md' })
     const ids = await resolvePostCategories({ ...base, existingPath: 'content/posts/a.md' })
-    expect(ids).toEqual(['c-9'])
+    expect(ids).toEqual(['c-0000a9'])
     expect(readFile).toHaveBeenCalledWith('org/site', 'content/posts/a.md', 'draft')
     expect(seed).not.toHaveBeenCalled()
     expect(classify).not.toHaveBeenCalled()
@@ -108,9 +108,9 @@ describe('resolvePostCategories', () => {
   })
 
   it('still reuses existing categories when the deadline is too close', async () => {
-    readFile.mockResolvedValue({ content: '---\ntitle: "T"\ncategories: [c-9]\n---\nBody\n', sha: 'x', path: 'content/posts/a.md' })
+    readFile.mockResolvedValue({ content: '---\ntitle: "T"\ncategories: [c-0000a9]\n---\nBody\n', sha: 'x', path: 'content/posts/a.md' })
     const ids = await resolvePostCategories({ ...base, existingPath: 'content/posts/a.md', deadlineAt: Date.now() + 5_000 })
-    expect(ids).toEqual(['c-9'])
+    expect(ids).toEqual(['c-0000a9'])
     expect(seed).not.toHaveBeenCalled()
   })
 

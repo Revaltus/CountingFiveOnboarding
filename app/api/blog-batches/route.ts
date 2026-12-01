@@ -8,12 +8,12 @@ import { resolveEligibility, insertBatchTargets } from '@/lib/content/blog-batch
 import { asContentType, CONTENT_TYPES } from '@/lib/content/content-types'
 import { asIndustry } from '@/lib/content/industries'
 import type { RefinedBlogIdea } from '@/lib/content/blog-idea-refiner'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 // Must match BLOG_BATCH_ROUTE_MAX_DURATION_MS (the runner budgets against it).
 export const maxDuration = 600
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_CLIENTS = 50
 
 interface CreateBody {

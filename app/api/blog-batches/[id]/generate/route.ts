@@ -3,12 +3,11 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, getAccessibleSessionIds, hasCapability } from '@/lib/auth/access'
 import { runBlogBatch } from '@/lib/content/blog-batch-runner'
 import { isCronBearer } from '@/lib/auth/cron-bearer'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 // Must match BLOG_BATCH_ROUTE_MAX_DURATION_MS (the runner budgets against it).
 export const maxDuration = 600
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Re-entrypoint for the runner's self-chain and for manual retries. Two auth
 // paths, mirroring the content-generation generate route:

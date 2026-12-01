@@ -4,9 +4,9 @@ import { fileTypeFromBuffer } from 'file-type'
 import { readJsonBody } from '@/app/api/_json'
 import { requireSessionAccess } from '@/lib/auth/access'
 import { fileNameFromStoragePath, isSessionStoragePath, sanitizeUploadFileName } from '../_filename'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/tiff', 'application/pdf']
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(req: Request) {
   const parsed = await readJsonBody<{

@@ -3,10 +3,9 @@ import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { applyNotesExtraction } from '@/lib/session-draft/apply-notes-extraction'
 import { SessionNotFoundError } from '@/lib/session/schema-cas'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // POST /api/sessions/[id]/extract-notes — parse the rep's call notes into the
 // profile (non-destructive: only blank fields are filled) and recompute gaps.

@@ -33,7 +33,7 @@ export default async function PublicVisibilityReportPage({ params }: { params: P
 
   const [{ data: session }, trend] = await Promise.all([
     supabase.from('sessions').select('schema_data').eq('id', report.session_id).maybeSingle(),
-    loadTrend(supabase, report.session_id, report.rubric_version),
+    loadTrend(supabase, report.session_id, report.rubric_version, report.published_at),
   ])
   const firmName = (session?.schema_data as SessionSchema | null)?.business?.name?.trim() || result.domain
   const date = new Date(report.published_at ?? result.auditedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })

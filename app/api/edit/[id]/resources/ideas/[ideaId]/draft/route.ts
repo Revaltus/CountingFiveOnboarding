@@ -6,6 +6,7 @@ import { checkBrandFit, OFF_BRAND_MARKER } from '@/lib/content/brand-fit'
 import { CONTENT_TYPES, asContentType, hasCaseStudyData } from '@/lib/content/content-types'
 import { RESERVE_MS } from '@/lib/content/generation-budget'
 import type { SessionSchema } from '@/types/session-schema'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 // The detached draft (after()) shares this budget: draft + JSON retry + anti-slop
@@ -15,7 +16,6 @@ export const runtime = 'nodejs'
 export const maxDuration = 600
 const DRAFT_ROUTE_MAX_DURATION_MS = 600_000
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_NOTES_LENGTH = 500
 
 interface DraftBody {

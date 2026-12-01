@@ -3,11 +3,10 @@ import { createServerClient } from '@/lib/supabase/server'
 import { requireSessionAccess, denySiteOwnerConfig } from '@/lib/auth/access'
 import { seedPricingCalculator } from '@/lib/content/pricing-calculator-seed'
 import type { SessionSchema } from '@/types/session-schema'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // AI-draft a starting config from the firm's pricing notes + services. Does NOT
 // persist — returns the draft for the operator to review and save via PUT.

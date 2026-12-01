@@ -143,7 +143,7 @@ function buildAuditContextBlock(schema: Json): string {
   }
   if (ctx.techStack) {
     const t = ctx.techStack
-    const parts = [t.cms && `CMS ${t.cms}`, t.pageBuilder && `builder ${t.pageBuilder}`, t.hosting && `host ${t.hosting}`]
+    const parts = [t.cms && `CMS ${t.cms}`, t.pageBuilder && `builder ${t.pageBuilder}`]
       .filter(Boolean)
     if (parts.length) lines.push(`- Tech stack: ${parts.join(', ')}`)
   }

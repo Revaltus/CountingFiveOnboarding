@@ -13,8 +13,8 @@ import { logAndFormatAiStreamError } from '@/lib/ai/ai-error'
 import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { isUiMessageArray, readJsonBody } from '@/app/api/_json'
+import { UUID_RE } from '@/lib/validation/uuid'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_MESSAGES_PER_HOUR = 60
 
 export async function POST(

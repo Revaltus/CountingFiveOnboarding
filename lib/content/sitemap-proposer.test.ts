@@ -284,3 +284,22 @@ describe('ensureBlockParents', () => {
     expect(urls).not.toContain('/page-58') // a NON-required tail page dropped instead
   })
 })
+
+describe('carryMovedFrom', () => {
+  it('recovers the old address of an existing page the AI moved under a hub', async () => {
+    const { carryMovedFrom } = await import('./sitemap-proposer')
+    const out = carryMovedFrom(
+      [
+        { url: '/services', title: 'Services', status: 'new', parent: '/' },
+        { url: '/services/tax-planning', title: 'Tax planning', status: 'update', parent: '/services' },
+        { url: '/about', title: 'About', status: 'update' },
+      ],
+      [
+        { url: '/what-we-do/tax-planning', title: 'Tax planning', status: 'update' },
+        { url: '/about', title: 'About', status: 'update' },
+      ],
+    )
+    expect(out[1].movedFrom).toBe('/what-we-do/tax-planning')
+    expect(out[2].movedFrom).toBeUndefined()
+  })
+})

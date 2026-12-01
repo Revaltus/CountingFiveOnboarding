@@ -12,6 +12,7 @@ export interface BaselineSummary {
 }
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US')
+const nOrNa = (v: number | undefined) => (typeof v === 'number' ? n(v) : 'n/a')
 
 function last12(daily: Array<{ date: string; clicks: number; impressions: number }>, end: string) {
   const cutoff = new Date(`${end}T00:00:00Z`)
@@ -49,7 +50,7 @@ export function summarizeBaseline(row: {
       headline: [
         { label: 'Search clicks (12 mo)', value: n(y.clicks) },
         { label: 'Impressions (12 mo)', value: n(y.impressions) },
-        { label: 'Clicks (16 mo)', value: n(d.totals?.clicks ?? 0) },
+        { label: 'Clicks (16 mo)', value: nOrNa(d.totals?.clicks) },
         ...(d.brand ? [{ label: 'Brand-query clicks (16 mo)', value: n(d.brand.clicks) }] : []),
       ],
       topPages: [...byPage.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([page, c]) => ({ page: pathOf(page), value: `${n(c)} clicks` })),
@@ -74,8 +75,8 @@ export function summarizeBaseline(row: {
   return {
     ...base,
     headline: [
-      { label: 'Bing clicks', value: n(d.totals?.clicks ?? 0) },
-      { label: 'Bing impressions', value: n(d.totals?.impressions ?? 0) },
+      { label: 'Bing clicks', value: nOrNa(d.totals?.clicks) },
+      { label: 'Bing impressions', value: nOrNa(d.totals?.impressions) },
     ],
     topPages: (d.pages ?? []).slice(0, 5).map((p) => ({ page: pathOf(p.page), value: `${n(p.clicks)} clicks` })),
   }

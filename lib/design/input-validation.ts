@@ -2,8 +2,8 @@
 // VALIDATED here — nothing fetches them until the capture route, which runs
 // isUrlPubliclyFetchable (SSRF) first.
 import { MAX_INPUT_URL_LENGTH, URL_INPUT_KINDS, type UrlInputKind } from './studio-types'
+import { UUID_RE } from '@/lib/validation/uuid'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // A scheme followed by something other than a port digit ("acme.com:8080" has
 // no scheme; "javascript:alert" does).
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:(?!\d)/i

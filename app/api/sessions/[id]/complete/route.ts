@@ -35,7 +35,9 @@ export async function POST(
     return NextResponse.json({ error: 'Restore the session before completing it' }, { status: 400 })
   }
 
-  const { error } = await supabase
+  // Conditional on the status we just read, so an approve (or archive) landing
+  // in between is never downgraded back to 'completed'.
+  const { data: updated, error } = await supabase
     .from('sessions')
     .update({
       status: 'completed',
@@ -43,9 +45,14 @@ export async function POST(
       completed_at: new Date().toISOString(),
     })
     .eq('id', id)
+    .eq('status', session.status)
+    .select('id')
 
   if (error) {
     return internalError('Complete', error, "Couldn't complete the session")
+  }
+  if (!updated?.length) {
+    return NextResponse.json({ error: 'Session changed meanwhile — reload and try again' }, { status: 409 })
   }
 
   return NextResponse.json({ success: true })

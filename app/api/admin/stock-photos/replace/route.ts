@@ -4,6 +4,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, hasOnboardingAccess, requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { fileTypeFromBuffer } from 'file-type'
 import { asJson } from '@/lib/supabase/json-typed'
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
 // Allow up to 25MB photo uploads — Vercel's default body-size cap is 4.5MB
@@ -13,7 +14,6 @@ export const maxDuration = 60
 
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 25 * 1024 * 1024
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Replace an existing stock-photo asset's storage object + metadata atomically

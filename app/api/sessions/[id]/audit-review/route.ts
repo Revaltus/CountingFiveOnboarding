@@ -3,16 +3,15 @@ import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
 import { asJson } from '@/lib/supabase/json-typed'
 import { readJsonBody } from '@/app/api/_json'
-import { applyNicheReview, type NicheTreatment } from '@/lib/agent/niche-review'
+import { applyNicheReview } from '@/lib/agent/niche-review'
 import { applyServiceReview, type ServiceTreatment } from '@/lib/agent/service-review'
-import { applySubCategoryReview, type SubCategoryTreatment } from '@/lib/agent/subcategory-review'
-import { applyGeoReview, type GeoAreaInput, type GeoScope } from '@/lib/agent/geo-review'
-import { applyTeamReview, type TeamAddition } from '@/lib/agent/team-review'
+import { applySubCategoryReview } from '@/lib/agent/subcategory-review'
+import { applyGeoReview } from '@/lib/agent/geo-review'
+import { applyTeamReview } from '@/lib/agent/team-review'
 import { refreshPhase4Gaps } from '@/lib/agent/gap-tiering'
+import { reconcileSitemapWithReviews } from '@/lib/content/sitemap-reconcile'
 import { applyDirectives, offeringTreatments } from '@/lib/agent/directive-review'
 import {
-  MAX_DIRECTIVES,
-  coerceDirective,
   crawledPages,
   isVerbatimSubstring,
   notesWithoutDirectives,
@@ -21,121 +20,19 @@ import {
 import { readSnapshot } from '@/lib/onboarding/page-snapshot'
 import { applyNotesExtraction } from '@/lib/session-draft/apply-notes-extraction'
 import type { OperatorDirective, SessionSchema } from '@/types/session-schema'
+import {
+  coerceDirectives,
+  coerceGeo,
+  coerceSubTreatments,
+  coerceTeam,
+  coerceTreatments,
+  MAX_NOTES,
+  type AuditReviewBody,
+} from '@/lib/onboarding/audit-review-payload'
 import type { GapItem } from '@/types/gap-item'
 import { updateSessionWithCas, SessionNotFoundError, type CasSessionUpdate } from '@/lib/session/schema-cas'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const MAX_NOTES = 20000
-
-// The consolidated Audit Review submit. One atomic read → apply every review
-// helper in memory → single write, so the four *_review markers + team + notes
-// never race on the same JSONB blob (which they would if the UI posted the four
-// legacy *-reviewed routes separately). Also flips notes_extracted_at so the
-// onboarding stage machine advances to the MBP Review step. Idempotent.
-type TreatmentInput = {
-  name?: unknown
-  pageTreatment?: unknown
-  parent?: unknown
-  origin?: unknown
-}
-type SubTreatmentInput = TreatmentInput & { niche?: unknown }
-
-interface AuditReviewBody {
-  callNotes?: unknown
-  niches?: unknown
-  services?: unknown
-  subcategories?: unknown
-  geo?: unknown
-  team?: unknown
-  directives?: unknown
-}
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const isTreatment = (v: unknown): v is 'page' | 'block' | 'exclude' =>
-  v === 'page' || v === 'block' || v === 'exclude'
-const asOrigin = (v: unknown): 'site' | 'audit' | undefined =>
-  v === 'site' || v === 'audit' ? v : undefined
-
-function coerceTreatments(raw: unknown): NicheTreatment[] {
-  if (!Array.isArray(raw)) return []
-  const out: NicheTreatment[] = []
-  for (const r of raw as TreatmentInput[]) {
-    const name = str(r?.name)
-    if (!name || !isTreatment(r?.pageTreatment)) continue
-    out.push({
-      name,
-      pageTreatment: r.pageTreatment,
-      ...(str(r.parent) ? { parent: str(r.parent) } : {}),
-      ...(asOrigin(r.origin) ? { origin: asOrigin(r.origin) } : {}),
-    })
-  }
-  return out
-}
-
-function coerceSubTreatments(raw: unknown): SubCategoryTreatment[] {
-  if (!Array.isArray(raw)) return []
-  const out: SubCategoryTreatment[] = []
-  for (const r of raw as SubTreatmentInput[]) {
-    const niche = str(r?.niche)
-    const name = str(r?.name)
-    if (!niche || !name || !isTreatment(r?.pageTreatment)) continue
-    out.push({
-      niche,
-      name,
-      pageTreatment: r.pageTreatment,
-      ...(str(r.parent) ? { parent: str(r.parent) } : {}),
-      ...(asOrigin(r.origin) ? { origin: asOrigin(r.origin) } : {}),
-    })
-  }
-  return out
-}
-
-function coerceGeo(raw: unknown): { scope: GeoScope; areas: GeoAreaInput[] } | null {
-  if (!raw || typeof raw !== 'object') return null
-  const r = raw as { scope?: unknown; areas?: unknown }
-  const scope = r.scope
-  if (scope !== 'local' && scope !== 'regional' && scope !== 'national') return null
-  const areas: GeoAreaInput[] = Array.isArray(r.areas)
-    ? (r.areas as Record<string, unknown>[]).flatMap((a) => {
-        const city = str(a?.city)
-        if (!city) return []
-        return [{
-          city,
-          ...(str(a?.county) ? { county: str(a.county) } : {}),
-          ...(str(a?.state) ? { state: str(a.state) } : {}),
-          ...(a?.primary === true ? { primary: true } : {}),
-        }]
-      })
-    : []
-  return { scope, areas }
-}
-
-function coerceTeam(raw: unknown): { keep: string[]; remove: string[]; add: TeamAddition[] } {
-  if (!raw || typeof raw !== 'object') return { keep: [], remove: [], add: [] }
-  const r = raw as { keep?: unknown; remove?: unknown; add?: unknown }
-  const strArr = (v: unknown): string[] =>
-    Array.isArray(v) ? v.map(str).filter(Boolean) : []
-  const add: TeamAddition[] = Array.isArray(r.add)
-    ? (r.add as Record<string, unknown>[]).flatMap((m) => {
-        const name = str(m?.name)
-        return name ? [{ name, ...(str(m?.title) ? { title: str(m.title) } : {}) }] : []
-      })
-    : []
-  return { keep: strArr(r.keep), remove: strArr(r.remove), add }
-}
-
-function coerceDirectives(raw: unknown, sessionId: string): OperatorDirective[] {
-  if (!Array.isArray(raw)) return []
-  const seen = new Set<string>()
-  const out: OperatorDirective[] = []
-  for (const r of raw.slice(0, MAX_DIRECTIVES)) {
-    const d = coerceDirective(r, sessionId)
-    if (!d || seen.has(d.id)) continue
-    seen.add(d.id)
-    out.push(d)
-  }
-  return out
-}
+import { UUID_RE } from '@/lib/validation/uuid'
+import { defaultMeta } from '@/lib/session/default-meta'
 
 // A verbatim passage is only trusted when it is still an exact substring of the
 // stored snapshot — the client could otherwise post altered "verbatim" text.
@@ -153,6 +50,11 @@ async function verifyVerbatimPassages(
   )
 }
 
+// The consolidated Audit Review submit. One atomic read → apply every review
+// helper in memory → single write, so the four *_review markers + team + notes
+// never race on the same JSONB blob (which they would if the UI posted the four
+// legacy *-reviewed routes separately). Also flips notes_extracted_at so the
+// onboarding stage machine advances to the MBP Review step. Idempotent.
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -224,6 +126,9 @@ export async function POST(
         active = active.map((d) => ({ ...d, status: resolveDirectiveStatus(d, pages, postTeam) }))
       }
       ;({ schema, gaps } = applyDirectives(schema, gaps, active))
+      // Pages for anything just excluded, made a block, or dropped leave the
+      // proposed sitemap now, not at the content step.
+      schema = { ...schema, proposed_sitemap: reconcileSitemapWithReviews(schema) }
 
       // Add Phase-4 gaps for any niche/service this review added (gaps are otherwise
       // only computed at session creation), then tier by page treatment: a
@@ -233,14 +138,10 @@ export async function POST(
 
       // Umbrella marker (convenience — the individual *_review markers are the gates).
       schema._meta = {
-        ...(schema._meta ?? {
-          phase3_completed_chunks: [],
-          phase4_resolved_tiers: { tier1_done: false, tier2_done: false },
-          phase4_flagged_for_followup: [],
-          admin_overrides: {},
-        }),
+        ...(schema._meta ?? defaultMeta()),
         audit_review: { reviewedAt: now, reviewedBy: by },
       }
+      delete schema._meta.audit_review_draft
 
       const update: CasSessionUpdate = {
         schema_data: asJson(schema),

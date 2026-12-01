@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { createServerClient } from '@/lib/supabase/server'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 // Cap freeform call notes. A live-call note is long-form but not unbounded;
 // 20k chars is generous (~3-4k words) and keeps the extraction prompt in budget.

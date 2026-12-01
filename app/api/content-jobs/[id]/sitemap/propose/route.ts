@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireContentJobAccess } from '@/lib/auth/access'
 import { proposeSitemap } from '@/lib/content/sitemap-proposer'
+import { reconcileSitemapWithReviews } from '@/lib/content/sitemap-reconcile'
 import { asJson } from '@/lib/supabase/json-typed'
 import type { SessionSchema } from '@/types/session-schema'
 import type { AuditResult } from '@/types/audit-result'
@@ -50,26 +51,31 @@ export async function POST(
   const schema = (session?.schema_data ?? {}) as SessionSchema
   const auditResult = (auditRun?.result ?? null) as AuditResult | null
 
-  const pages = await proposeSitemap(schema, auditResult, { sessionId, contentJobId: id })
+  const proposed = await proposeSitemap(schema, auditResult, { sessionId, contentJobId: id })
 
   // proposeSitemap is a long AI call: write the proposal onto the FRESH schema
-  // (compare-and-swap) so edits made meanwhile aren't overwritten.
+  // (compare-and-swap) so edits made meanwhile aren't overwritten. Pages the
+  // operator removed or dropped during onboarding stay out of the new proposal.
+  let pages = proposed
   try {
-    await updateSessionWithCas(supabase, sessionId, fresh => ({
-      update: {
-        schema_data: asJson({ ...((fresh.schema_data ?? {}) as SessionSchema), proposed_sitemap: pages }),
-      },
-      result: null,
-    }))
+    pages = await updateSessionWithCas(supabase, sessionId, fresh => {
+      const freshSchema = (fresh.schema_data ?? {}) as SessionSchema
+      const reconciled = reconcileSitemapWithReviews(freshSchema, proposed)
+      return {
+        update: { schema_data: asJson({ ...freshSchema, proposed_sitemap: reconciled }) },
+        result: reconciled,
+      }
+    })
   } catch (err) {
     console.error('[sitemap/propose] schema write failed:', err)
     return NextResponse.json({ error: "Couldn't save the proposed sitemap" }, { status: 500 })
   }
 
-  // Drop any prior confirmation so GET serves the new proposal for re-review.
+  // Drop any prior confirmation and in-progress draft so GET serves the new
+  // proposal for re-review.
   await supabase
     .from('content_jobs')
-    .update({ confirmed_sitemap: null, updated_at: new Date().toISOString() })
+    .update({ confirmed_sitemap: null, draft_sitemap: null, updated_at: new Date().toISOString() })
     .eq('id', id)
 
   console.warn(`[content-job] AI sitemap proposed job=${id} pages=${pages.length}`)

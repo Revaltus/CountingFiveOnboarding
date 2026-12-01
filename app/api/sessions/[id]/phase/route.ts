@@ -1,8 +1,7 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { requireOnboardingSessionAccess } from '@/lib/auth/access'
 import { NextResponse } from 'next/server'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_RE } from '@/lib/validation/uuid'
 
 export async function GET(
   _req: Request,
@@ -22,7 +21,7 @@ export async function GET(
 
   const { data, error } = await supabase
     .from('sessions')
-    .select('current_phase')
+    .select('current_phase, status')
     .eq('id', id)
     .single()
 
@@ -30,5 +29,5 @@ export async function GET(
     return NextResponse.json({ error: 'Session not found' }, { status: 404 })
   }
 
-  return NextResponse.json({ phase: data.current_phase })
+  return NextResponse.json({ phase: data.current_phase, status: data.status })
 }

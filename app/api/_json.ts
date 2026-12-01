@@ -13,11 +13,15 @@ import { NextResponse } from 'next/server'
 export async function readJsonBody<T = unknown>(
   req: Request
 ): Promise<T | NextResponse> {
+  let parsed: unknown
   try {
-    return (await req.json()) as T
+    parsed = await req.json()
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
+  // A literal `null` parses fine but every caller dereferences the body.
+  if (parsed === null) return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  return parsed as T
 }
 
 // Shape check for a useChat request's `messages`: an array of objects each with
