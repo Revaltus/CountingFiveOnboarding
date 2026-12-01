@@ -6,7 +6,7 @@ import { loadMeasurement, measurementRepoState } from '@/lib/content/measurement
 import MeasurementSetupEditor from '@/components/content/MeasurementSetupEditor'
 import SiteDataPanel, { type SiteDataResponse } from '@/components/content/SiteDataPanel'
 import { serviceAccountEmail } from '@/lib/site-data/google-auth'
-import { getConnection, loadBaselines } from '@/lib/site-data/store'
+import { coverageOf, getConnection, loadBaselines, monthlyKeys } from '@/lib/site-data/store'
 import { summarizeBaseline } from '@/lib/site-data/summary'
 import type { SessionSchema } from '@/types/session-schema'
 
@@ -52,6 +52,7 @@ export default async function MeasurementSetupPage({ params }: { params: Promise
     serviceAccountEmail: serviceAccountEmail(),
     connection,
     baselines: baselines.map(summarizeBaseline),
+    months: coverageOf(await monthlyKeys(id)),
   }
   const firmName = (session.schema_data as SessionSchema | null)?.business?.name
 

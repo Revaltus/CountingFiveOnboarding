@@ -33,15 +33,15 @@ const NOT_IN_API_CHECKED = '2026-11-30'
 
 // ---------------------------------------------------------------- dates
 
-const iso = (d: Date) => d.toISOString().slice(0, 10)
+export const iso = (d: Date) => d.toISOString().slice(0, 10)
 
-function addDays(d: Date, n: number): Date {
+export function addDays(d: Date, n: number): Date {
   const out = new Date(d)
   out.setUTCDate(out.getUTCDate() + n)
   return out
 }
 
-function addMonths(d: Date, n: number): Date {
+export function addMonths(d: Date, n: number): Date {
   const out = new Date(d)
   out.setUTCMonth(out.getUTCMonth() + n)
   return out
@@ -96,13 +96,13 @@ export function brandTerms(firmName: string | null | undefined, apexes: string[]
   return [...new Set([...words, ...stems])].slice(0, 6)
 }
 
-function escapeRe(s: string): string {
+export function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 // ---------------------------------------------------------------- helpers
 
-async function section<T>(
+export async function section<T>(
   name: string,
   unavailable: UnavailableSection[],
   fn: () => Promise<T>,
@@ -116,9 +116,9 @@ async function section<T>(
   }
 }
 
-const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places
+export const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places
 
-function searchRow(r: GscRow): SearchRow {
+export function searchRow(r: GscRow): SearchRow {
   return { clicks: r.clicks, impressions: r.impressions, ctr: round(r.ctr, 4), position: round(r.position, 1) }
 }
 
@@ -398,20 +398,19 @@ interface BingQueryRow {
   AvgImpressionPosition?: number
 }
 
+/** Bing's daily clicks/impressions over its own recent window, oldest first. */
+export async function fetchBingDaily(siteUrl: string, call: BingCallFn): Promise<BingBaseline['daily']> {
+  return ((await call<BingTrafficRow[]>('GetRankAndTrafficStats', { siteUrl })) ?? [])
+    .map((r) => ({ date: parseBingDate(r.Date) ?? '', clicks: r.Clicks ?? 0, impressions: r.Impressions ?? 0 }))
+    .filter((r) => r.date)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 export async function buildBingBaseline(args: { siteUrl: string; call: BingCallFn }): Promise<SourceSnapshot<BingBaseline>> {
   const { siteUrl, call } = args
   const unavailable: UnavailableSection[] = []
 
-  const daily = await section(
-    'daily',
-    unavailable,
-    async () =>
-      ((await call<BingTrafficRow[]>('GetRankAndTrafficStats', { siteUrl })) ?? [])
-        .map((r) => ({ date: parseBingDate(r.Date) ?? '', clicks: r.Clicks ?? 0, impressions: r.Impressions ?? 0 }))
-        .filter((r) => r.date)
-        .sort((a, b) => a.date.localeCompare(b.date)),
-    []
-  )
+  const daily = await section('daily', unavailable, () => fetchBingDaily(siteUrl, call), [])
 
   const aggregate = (rows: BingQueryRow[]) => {
     const m = new Map<string, { clicks: number; impressions: number; posWeight: number }>()

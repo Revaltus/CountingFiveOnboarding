@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { BaselineSummary } from '@/lib/site-data/summary'
-import type { ConnectionStatus } from '@/lib/site-data/types'
+import type { ConnectionStatus, SiteDataSource } from '@/lib/site-data/types'
+import type { MonthlyCoverage } from '@/lib/site-data/store'
 
 const cardCls = 'border border-border-default bg-surface-card rounded-xl p-4 space-y-3'
 const hintCls = 'text-xs font-body text-text-muted mt-0.5'
@@ -22,13 +23,20 @@ interface Connection {
   baseline_status: string
   baseline_detail: string | null
   baseline_captured_at: string | null
+  launch_date: string | null
 }
 
 export interface SiteDataResponse {
   serviceAccountEmail: string | null
   connection: Connection | null
   baselines: BaselineSummary[]
+  months: Record<SiteDataSource, MonthlyCoverage>
 }
+
+const inputCls =
+  'rounded-lg border border-border-default bg-surface-card px-3 py-1.5 font-body text-sm text-text-primary focus:border-brand-cyan focus:outline-none'
+
+const monthText = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 const STATUS: Record<ConnectionStatus, { label: string; cls: string }> = {
   ok: { label: 'Connected', cls: 'bg-success/10 text-success border-success/30' },
@@ -42,7 +50,9 @@ const SOURCE_LABEL = { gsc: 'Search Console', ga4: 'Google Analytics 4', bing: '
 
 export default function SiteDataPanel({ sessionId, initial }: { sessionId: string; initial: SiteDataResponse }) {
   const [data, setData] = useState<SiteDataResponse | null>(initial)
-  const [busy, setBusy] = useState<'check' | 'baseline' | null>(null)
+  const [busy, setBusy] = useState<'check' | 'baseline' | 'launch' | null>(null)
+  const [launch, setLaunch] = useState(initial.connection?.launch_date ?? '')
+  const [pollUntil, setPollUntil] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -54,19 +64,64 @@ export default function SiteDataPanel({ sessionId, initial }: { sessionId: strin
   }, [sessionId])
 
   const running = data?.connection?.baseline_status === 'running' || data?.connection?.baseline_status === 'queued'
+  const polling = running || pollUntil > 0
   useEffect(() => {
-    if (!running) return
-    const t = setInterval(() => void load(), 4000)
+    if (!polling) return
+    const t = setInterval(() => {
+      if (pollUntil && Date.now() > pollUntil) setPollUntil(0)
+      void load()
+    }, 5000)
     return () => clearInterval(t)
-  }, [running, load])
+  }, [polling, pollUntil, load])
 
-  async function post(path: 'check' | 'baseline') {
-    setBusy(path)
+  async function check() {
+    setBusy('check')
     setMessage(null)
     try {
-      const res = await fetch(`/api/sessions/${sessionId}/site-data/${path}`, { method: 'POST' })
+      const res = await fetch(`/api/sessions/${sessionId}/site-data/check`, { method: 'POST' })
       const body = await res.json()
       if (!res.ok) setMessage(body?.error ?? 'Request failed')
+      await load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // Monthly history (the Results baseline) + the deep one-off baseline. A 409
+  // from the baseline only means every source already has one.
+  async function capture() {
+    setBusy('baseline')
+    setMessage(null)
+    try {
+      const [monthly, baseline] = await Promise.all([
+        fetch(`/api/sessions/${sessionId}/site-data/monthly`, { method: 'POST' }),
+        fetch(`/api/sessions/${sessionId}/site-data/baseline`, { method: 'POST' }),
+      ])
+      if (!monthly.ok) {
+        const body = await monthly.json().catch(() => ({}))
+        setMessage(body?.error ?? 'Could not start the capture')
+      } else if (!baseline.ok && baseline.status !== 409) {
+        const body = await baseline.json().catch(() => ({}))
+        setMessage(body?.error ?? 'Could not start the baseline')
+      }
+      setPollUntil(Date.now() + 3 * 60_000)
+      await load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function saveLaunch() {
+    setBusy('launch')
+    setMessage(null)
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/site-data`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ launchDate: launch || null }),
+      })
+      const body = await res.json()
+      if (!res.ok) setMessage(body?.error ?? 'Could not save the launch date')
       await load()
     } finally {
       setBusy(null)
@@ -123,21 +178,41 @@ export default function SiteDataPanel({ sessionId, initial }: { sessionId: strin
             <li key={src} className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
               <span className="w-44 shrink-0 text-sm font-heading font-semibold text-text-primary">{SOURCE_LABEL[src]}</span>
               <span className={`w-fit shrink-0 rounded-pill border px-2 py-0.5 text-xs font-heading font-semibold ${s.cls}`}>{s.label}</span>
-              <span className="text-xs font-body text-text-muted">{c?.[`${src}_detail`] ?? ''}</span>
+              <span className="text-xs font-body text-text-muted">
+                {c?.[`${src}_detail`] ?? ''}
+                {data?.months?.[src]?.count ? (
+                  <span className="block">
+                    {data.months[src].count} months captured ({monthText(data.months[src].first!)} – {monthText(data.months[src].last!)})
+                  </span>
+                ) : null}
+              </span>
             </li>
           )
         })}
       </ul>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={ghostBtn} disabled={busy !== null} onClick={() => void post('check')}>
+        <button type="button" className={ghostBtn} disabled={busy !== null} onClick={() => void check()}>
           {busy === 'check' ? 'Checking…' : 'Check access'}
         </button>
-        <button type="button" className={primaryBtn} disabled={busy !== null || running || !anyConnected} onClick={() => void post('baseline')}>
-          {running ? 'Capturing…' : 'Capture baseline'}
+        <button type="button" className={primaryBtn} disabled={busy !== null || polling || !anyConnected} onClick={() => void capture()}>
+          {polling ? 'Capturing…' : 'Capture history'}
         </button>
         {c?.last_checked_at && <span className={hintCls}>Checked {new Date(c.last_checked_at).toLocaleString()}</span>}
       </div>
+      <div className="flex flex-wrap items-end gap-3 border-t border-border-default pt-3">
+        <div>
+          <label htmlFor="launch-date" className="block text-xs font-heading font-semibold text-text-secondary mb-1">Launch date</label>
+          <input id="launch-date" type="date" value={launch} onChange={(e) => setLaunch(e.target.value)} className={inputCls} />
+        </div>
+        <button type="button" className={ghostBtn} disabled={busy !== null || launch === (c?.launch_date ?? '')} onClick={() => void saveLaunch()}>
+          {busy === 'launch' ? 'Saving…' : 'Save'}
+        </button>
+        <p className={`${hintCls} basis-full`}>
+          The day the new site went live (DNS cutover). Monthly results compare each month with the old site&rsquo;s average over the 12 months before it.
+        </p>
+      </div>
+
       {c && c.baseline_status !== 'none' && (
         <p className={`text-xs font-body ${c.baseline_status === 'error' ? 'text-error' : 'text-text-secondary'}`}>
           Baseline: {c.baseline_detail ?? c.baseline_status}

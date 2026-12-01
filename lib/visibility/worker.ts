@@ -4,7 +4,11 @@
 import { asJson } from '@/lib/supabase/json-typed'
 import { createServerClient } from '@/lib/supabase/server'
 import type { SessionSchema } from '@/types/session-schema'
+import { AUDIENCES } from './audiences'
+import { summarizeResultsForPrompt, withProbe } from './results'
+import { loadResultsLayer, priorReportProbe, type ResultsLoad } from './results-loader'
 import { runVisibilityReport } from './run'
+import type { AudienceKey } from './types'
 
 const PROGRESS_WRITE_INTERVAL_MS = 1500
 // Leaves ~40s of the route's 600s maxDuration for the final persist.
@@ -24,7 +28,7 @@ export async function runVisibilityJob(reportId: string): Promise<void> {
 
   const { data: row, error: rowErr } = await supabase
     .from('visibility_reports')
-    .select('id, session_id, url, is_live_domain, created_by')
+    .select('id, session_id, url, is_live_domain, created_by, period_month')
     .eq('id', reportId)
     .maybeSingle()
   if (rowErr || !row) {
@@ -53,8 +57,23 @@ export async function runVisibilityJob(reportId: string): Promise<void> {
     await supabase.from('visibility_reports').update({ status_detail: detail }).eq('id', reportId).eq('status', 'running')
   }
 
+  // Results layer: stored monthly rows only. A failure here never sinks the
+  // site report; it just leaves the layer out with the reason.
+  const month = row.period_month?.slice(0, 7) ?? null
+  let results: ResultsLoad | null = null
+  if (month) {
+    try {
+      results = await loadResultsLayer(row.session_id, month, schema)
+    } catch (err) {
+      console.error('[visibility-worker] results layer failed:', err)
+      results = { layer: null, reason: 'The monthly results could not be loaded.' }
+    }
+  }
+  const labels = Object.fromEntries(AUDIENCES.map((a) => [a.key, a.label])) as Record<AudienceKey, string>
+
   try {
     const { result, narrative } = await runVisibilityReport({
+      resultsSummary: results?.layer ? summarizeResultsForPrompt(results.layer, labels) : undefined,
       url: row.url,
       schema,
       firmName,
@@ -63,6 +82,13 @@ export async function runVisibilityJob(reportId: string): Promise<void> {
       deadline: Date.now() + REPORT_DEADLINE_MS,
       onProgress,
     })
+    let layer = results?.layer ?? null
+    if (layer && month) {
+      layer = withProbe(layer, result.probe, await priorReportProbe(row.session_id, month).catch(() => null))
+    } else if (results && !results.layer) {
+      result.unavailable.push('results')
+      result.resultsReason = results.reason
+    }
     terminated = true
     const { error } = await supabase
       .from('visibility_reports')
@@ -76,6 +102,7 @@ export async function runVisibilityJob(reportId: string): Promise<void> {
         audience_scores: asJson(result.audienceScores),
         result: asJson(result),
         narrative: asJson(narrative),
+        results: layer ? asJson(layer) : null,
         completed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

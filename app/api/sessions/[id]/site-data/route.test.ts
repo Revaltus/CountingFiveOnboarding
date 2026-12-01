@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   claim: { claimed: true, row: {} } as { claimed: boolean; row?: Record<string, unknown>; reason?: string },
   afterFns: [] as Array<() => unknown>,
   checks: 0,
+  updates: [] as Array<Record<string, unknown>>,
+  cron: false,
 }))
 
 vi.mock('next/server', async (orig) => ({
@@ -23,13 +25,22 @@ vi.mock('@/lib/auth/access', () => ({
     h.gate ? NextResponse.json({ error: 'x' }, { status: h.gate.status }) : { user: { id: 'u', isAdmin: true, capabilities: [] } }
   ),
 }))
-vi.mock('@/lib/site-data/store', () => ({
+vi.mock('@/lib/site-data/store', async () => ({
   MAX_BASELINE_ATTEMPTS: 3,
   ensureConnection: vi.fn(async () => h.row),
   getConnection: vi.fn(async () => h.row),
   baselineSources: vi.fn(async () => h.existing),
   claimBaseline: vi.fn(async () => h.claim),
   loadBaselines: vi.fn(async () => []),
+  monthlyKeys: vi.fn(async () => new Set(['gsc:2026-10', 'gsc:2026-11'])),
+  coverageOf: (await vi.importActual<typeof import('@/lib/site-data/store')>('@/lib/site-data/store')).coverageOf,
+  updateConnection: vi.fn(async (_id: string, patch: Record<string, unknown>) => {
+    h.updates.push(patch)
+  }),
+}))
+vi.mock('@/lib/auth/cron-bearer', () => ({ isCronBearer: () => h.cron }))
+vi.mock('@/lib/site-data/run-monthly', () => ({
+  captureMissingMonths: vi.fn(async () => ({ status: 'done', captured: [], failed: [], remaining: 0 })),
 }))
 vi.mock('@/lib/site-data/run-baseline', async () => {
   const real = await vi.importActual<typeof import('@/lib/site-data/run-baseline')>('@/lib/site-data/run-baseline')
@@ -41,7 +52,9 @@ vi.mock('@/lib/site-data/check', () => ({
   }),
 }))
 
-import { GET } from './route'
+import { GET, PATCH } from './route'
+import { POST as MONTHLY } from './monthly/route'
+import { captureMissingMonths } from '@/lib/site-data/run-monthly'
 import { POST as CHECK } from './check/route'
 import { POST as BASELINE } from './baseline/route'
 import { runBaseline } from '@/lib/site-data/run-baseline'
@@ -56,7 +69,10 @@ beforeEach(() => {
   h.claim = { claimed: true, row: h.row }
   h.afterFns = []
   h.checks = 0
+  h.updates = []
+  h.cron = false
   vi.mocked(runBaseline).mockClear()
+  vi.mocked(captureMissingMonths).mockClear()
 })
 
 describe('site-data routes', () => {
@@ -103,5 +119,44 @@ describe('site-data routes', () => {
     h.claim = { claimed: false, reason: 'attempts' }
     expect((await BASELINE(req(), ctx())).status).toBe(409)
     expect(h.afterFns).toHaveLength(0)
+  })
+})
+
+describe('launch date + monthly capture', () => {
+  const patch = (body: unknown, id = SESSION) =>
+    PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify(body) }), ctx(id))
+
+  it('GET reports months captured per source', async () => {
+    const body = await (await GET(new Request('http://x'), ctx())).json()
+    expect(body.months.gsc).toEqual({ count: 2, first: '2026-10', last: '2026-11' })
+    expect(body.months.ga4.count).toBe(0)
+  })
+
+  it('PATCH saves or clears a valid launch date only', async () => {
+    expect((await patch({ launchDate: '2026-08-18' })).status).toBe(200)
+    expect((await patch({ launchDate: null })).status).toBe(200)
+    expect(h.updates).toEqual([{ launch_date: '2026-08-18' }, { launch_date: null }])
+    for (const bad of [{ launchDate: '08/18/2026' }, { launchDate: '2026-13-45' }, {}, null]) {
+      expect((await patch(bad)).status).toBe(400)
+    }
+    h.gate = { status: 403 }
+    expect((await patch({ launchDate: '2026-08-18' })).status).toBe(403)
+    expect(h.updates).toHaveLength(2)
+  })
+
+  it('monthly: staff path goes through the gate', async () => {
+    h.gate = { status: 403 }
+    expect((await MONTHLY(req(), ctx())).status).toBe(403)
+    expect(h.afterFns).toHaveLength(0)
+  })
+
+  it('monthly: the cron bearer skips the user gate but still checks the id', async () => {
+    h.cron = true
+    h.gate = { status: 401 }
+    expect((await MONTHLY(req(), ctx('42'))).status).toBe(400)
+    const res = await MONTHLY(req(), ctx())
+    expect(res.status).toBe(202)
+    await h.afterFns[0]()
+    expect(captureMissingMonths).toHaveBeenCalledWith(SESSION, expect.objectContaining({ deadline: expect.any(Number) }))
   })
 })

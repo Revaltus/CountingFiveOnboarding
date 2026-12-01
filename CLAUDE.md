@@ -290,7 +290,12 @@ Spec: `docs/superpowers/specs/2026-11-10-visibility-report-design.md`. It's a po
 - **URL:** `sessions.live_site_url` (migration 087) is the operator-confirmed rebuilt-site URL; `website_url` stays the old site. The run dialog pre-fills live URL → staging preview → website URL (`report-url.ts`).
 - **Colours:** every per-audience element is colour-coded with the brochure's sampled colours: `--color-aud-<key>` plus `-mid` and `-light` (the arc's three rings, drawn as left→right gradients) and `-tint` (panel/badge backgrounds) in `app/globals.css`, mirrored for react-pdf in `lib/pdf/visibility/palette.ts`. Keep both in sync. White numerals go only on base fills; readable text is navy on the tint, never white on the yellow. Audience order, labels, brochure summaries and content-focus copy live in `lib/visibility/audiences.ts`.
 - **Arc:** each audience's numbered dot is plotted by score along its band (`scoreDotRadius`, `lib/visibility/arc-geometry.ts`): inner edge = 0, outer edge = 100.
-- **Future:** GSC/GA4, scheduled runs, Site Owner view.
+- **Results layer (measurement Phase C, mig 090):** a report with `period_month` adds that month's Search Console / GA4 / Bing results per audience, computed by `buildResultsLayer` (`lib/visibility/results.ts`, pure) from STORED monthly rows only (a report run never calls Google). The layer is frozen in `visibility_reports.results`, so a published report never shifts.
+  - **Baseline:** the monthly average of the 12 months before `site_data_connections.launch_date`; it needs at least 3 months. Inquiry metrics only get a baseline when the old site actually sent the events, so "no baseline" is never shown as zero. Change is measured vs baseline (±10% = "about the same"), with no performance grade.
+  - **Arc:** Results mode uses `changeRingT` (`arc-geometry.ts`): inner ring = below, middle = ±10%, outer = ahead (+150% cap); a hollow dot means no baseline. The Site score mode is unchanged.
+  - **Narrative:** the AI review receives `summarizeResultsForPrompt` and must quote only those figures.
+  - **Auto-drafts:** `/api/cron/site-data-monthly` (daily) queues last month's report from the 5th, once every connected Google source has that month. `/run` accepts the cron bearer. The operator still edits and publishes.
+- **Future:** Site Owner view.
 
 ### Site data (measurement Phase B)
 Per-client Search Console / GA4 / Bing access and the pre-launch baseline, on the Measurement setup page (`components/content/SiteDataPanel.tsx`).
@@ -300,6 +305,11 @@ Per-client Search Console / GA4 / Bing access and the pre-launch baseline, on th
 - **Tables (mig 089):** `site_data_connections` (per-source status + what the last check matched; baseline run state with an atomic CAS claim, attempts cap 3, swept by `sweep-stuck-jobs` after 15 min) and `site_analytics_snapshots` (one immutable `baseline` per session+source; Phase C adds `weekly`).
 - **Never estimate:** every section is pulled separately; a failure goes to `unavailable` with its reason. The GSC Gen-AI report and Bing AI citations are not in either API (checked 2026-11-30) and are recorded as such.
 - **Routes:** `/api/sessions/[id]/site-data` (GET summary), `/check` (discovery; fills only EMPTY Measurement-setup fields), `/baseline` (claim + `after()` worker). Gate: `requireOnboardingSessionAccess`. The browser gets headline summaries (`lib/site-data/summary.ts`), never raw snapshots.
+- **Monthly snapshots (mig 090):** `kind='monthly'` holds one row per (session, source, month), unique, so captures are idempotent. Pre-launch months ARE the Results baseline.
+  - `lib/site-data/monthly.ts` builds one month. A failed core call throws so the month is retried; it is never stored half-empty.
+  - `run-monthly.ts` fills missing complete months oldest-first (complete = from the 4th of the next month), clipped to GSC's 16-month window, the GA4 property's create date and Bing's daily range. A `monthly_claimed_at` CAS lock with a 15-minute TTL allows one worker per session.
+  - Triggers: `POST /site-data/monthly` (staff gate or cron bearer) and the daily `/api/cron/site-data-monthly`. `PATCH /site-data` sets `launch_date`.
+  - **Inquiries** = `generate_lead` − `newsletter_signup` + `phone_click` + `email_click` (`inquiriesOf`). The template fires `newsletter_signup` alongside the newsletter's `generate_lead`, so no GA4 custom dimension is needed.
 
 ### Blog Categories
 Spec: `docs/superpowers/specs/2026-11-23-blog-categories-design.md`. Per-site blog taxonomy kept in the client repo; rendered by template 2026.09.15 and synced to WordPress by plugin 1.5.0.

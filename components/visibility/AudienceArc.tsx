@@ -1,17 +1,26 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { AUDIENCES } from '@/lib/visibility/audiences'
 import type { AudienceKey, AudienceScores } from '@/lib/visibility/types'
+import type { ResultMetric, ResultsLayer } from '@/lib/visibility/results-types'
+import { arcLabel, standingOf, STANDING_LABEL } from '@/lib/visibility/results-format'
 import { ARC_STOP_END, ARC_STOP_START, AUD_FILL, AUD_RING_STOP, AUD_STROKE } from './audience-styles'
-import { scoreDotRadius } from '@/lib/visibility/arc-geometry'
+import { bandRadius, changeRingT, scoreDotRadius } from '@/lib/visibility/arc-geometry'
 
 // The Revaltus brochure's half-circle: bands left → right are 4, 3, 1, 2, 5,
 // each in three gradient tones (outer base, mid, inner light) around a navy
-// "your firm" core, with a ringed marker outside each band carrying the
-// audience score. Each numbered white dot rests at its band's inner edge; the
+// "your firm" core, with a ringed marker outside each band.
+//
+// Score mode: each numbered white dot rests at its band's inner edge; the
 // active audience's dot travels out to its score with a "You are here" pill.
+// Results mode: the rings mean below / about the same / ahead of the
+// pre-launch baseline, a dashed line marks the baseline, every dot sits where
+// its headline result landed (hollow = no baseline), and the labels show the
+// change.
 const ARC_ORDER: AudienceKey[] = ['search', 'talent', 'prospects', 'niche', 'ai']
 
 const VB_W = 500
+const PAD_X = 34
+const PAD_TOP = 14
 const CX = 250
 const CY = 250
 const R_CORE = 92
@@ -24,6 +33,15 @@ const R_MARKER = R_OUTER + 20
 const R_LABEL = R_OUTER + 44
 const PILL_W = 72
 const PILL_H = 18
+
+// Short names for the outside labels (the cards carry the full labels).
+const ARC_METRIC: Record<string, string> = {
+  inquiries: 'inquiries',
+  niche_clicks: 'industry-search clicks',
+  talent_views: 'careers & team views',
+  gsc_clicks: 'Google clicks',
+  ai_sessions: 'AI assistant visits',
+}
 
 const polar = (r: number, deg: number) => {
   const rad = (deg * Math.PI) / 180
@@ -58,9 +76,13 @@ function pillCentre(r: number, deg: number) {
 
 const gradId = (key: AudienceKey, ring: number) => `aud-arc-${key}-${ring}`
 
+export type ArcMode = 'score' | 'results'
+
 export interface AudienceArcProps {
   scores: AudienceScores
   overall: number | null
+  mode?: ArcMode
+  results?: ResultsLayer | null
   className?: string
   active?: AudienceKey | null
   onActivate?: (key: AudienceKey | null) => void
@@ -68,9 +90,15 @@ export interface AudienceArcProps {
   onSelect?: (key: AudienceKey) => void
 }
 
-export function AudienceArc({ scores, overall, className = '', active = null, onActivate, onPress, onSelect }: AudienceArcProps) {
+function resultTitle(label: string, n: number | undefined, h: ResultMetric | null): string {
+  if (!h) return `${n}. ${label}: not measured`
+  return `${n}. ${label}: ${arcLabel(h)} ${ARC_METRIC[h.id] ?? h.label} (${STANDING_LABEL[standingOf(h.changePct)].toLowerCase()})`
+}
+
+export function AudienceArc({ scores, overall, mode = 'score', results = null, className = '', active = null, onActivate, onPress, onSelect }: AudienceArcProps) {
   const span = 180 / ARC_ORDER.length
   const interactive = Boolean(onSelect)
+  const showResults = mode === 'results' && !!results
   const restR = scoreDotRadius(0, R_BAND_IN, R_OUTER, DOT_R)
   const bands = ARC_ORDER.map((key, i) => {
     const start = 180 - i * span - GAP_DEG / 2
@@ -79,8 +107,16 @@ export function AudienceArc({ scores, overall, className = '', active = null, on
     const meta = AUDIENCES.find((a) => a.key === key)
     const score = scores[key]?.score ?? null
     const scoreR = scoreDotRadius(score, R_BAND_IN, R_OUTER, DOT_R)
-    return { key, start, end, midDeg, meta, score, scoreR, rest: polar(restR, midDeg), at: polar(scoreR, midDeg) }
+    const headline = results?.audiences[key]?.headline ?? null
+    const resultR = bandRadius(changeRingT(headline?.changePct ?? null), R_BAND_IN, R_OUTER, DOT_R)
+    return {
+      key, start, end, midDeg, meta, score, scoreR, headline,
+      rest: polar(restR, midDeg), at: polar(scoreR, midDeg), resultAt: polar(resultR, midDeg),
+    }
   })
+  const baseR = bandRadius(changeRingT(0), R_BAND_IN, R_OUTER, DOT_R)
+  const b0 = polar(baseR, 180)
+  const b1 = polar(baseR, 0)
 
   const onKey = (key: AudienceKey) => (e: KeyboardEvent<SVGGElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -92,9 +128,9 @@ export function AudienceArc({ scores, overall, className = '', active = null, on
 
   return (
     <svg
-      viewBox={`0 0 ${VB_W} 268`}
+      viewBox={`${-PAD_X} ${-PAD_TOP} ${VB_W + PAD_X * 2} ${268 + PAD_TOP}`}
       role={interactive ? 'group' : 'img'}
-      aria-label="Visibility score by audience"
+      aria-label={showResults ? 'Results vs the pre-launch baseline by audience' : 'Visibility score by audience'}
       className={className}
     >
       <defs>
@@ -107,17 +143,20 @@ export function AudienceArc({ scores, overall, className = '', active = null, on
           )),
         )}
       </defs>
-      {bands.map(({ key, start, end, midDeg, meta, score, rest, at }) => {
+      {bands.map(({ key, start, end, midDeg, meta, score, headline, rest, at, resultAt }) => {
         const isActive = active === key
         const dimmed = active !== null && !isActive
         const marker = polar(R_MARKER, midDeg)
         const label = polar(R_LABEL, midDeg)
+        const target = showResults ? resultAt : isActive ? at : rest
+        const hollow = showResults && headline?.changePct == null
+        const title = showResults ? resultTitle(meta?.label ?? key, meta?.n, headline) : `${meta?.n}. ${meta?.label}: ${score ?? 'not measured'}`
         return (
           <g
             key={key}
             role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
-            aria-label={interactive ? `${meta?.n}. ${meta?.label}: ${score ?? 'not measured'}. Show details` : undefined}
+            aria-label={interactive ? `${title}. Show details` : undefined}
             className={interactive ? 'cursor-pointer outline-none [&:focus-visible>g>path:first-child]:stroke-brand-navy [&:focus-visible>g>path:first-child]:stroke-2' : undefined}
             onPointerEnter={(e) => notTouch(e) && onActivate?.(key)}
             onPointerLeave={(e) => notTouch(e) && onActivate?.(null)}
@@ -127,7 +166,7 @@ export function AudienceArc({ scores, overall, className = '', active = null, on
             onClick={() => onSelect?.(key)}
             onKeyDown={interactive ? onKey(key) : undefined}
           >
-            <title>{`${meta?.n}. ${meta?.label}: ${score ?? 'not measured'}`}</title>
+            <title>{title}</title>
             <g className={`transition-opacity duration-300 motion-reduce:transition-none ${dimmed ? 'opacity-45' : 'opacity-100'}`}>
               {[0, 1, 2].map((ring) => {
                 const rOut = R_OUTER - ring * RING_W
@@ -135,31 +174,67 @@ export function AudienceArc({ scores, overall, className = '', active = null, on
               })}
             </g>
             <g
-              opacity={score === null ? 0.6 : 1}
+              opacity={!showResults && score === null ? 0.6 : 1}
               className="transition-transform duration-500 ease-out motion-reduce:transition-none"
-              style={{ transform: isActive ? `translate(${at.x - rest.x}px, ${at.y - rest.y}px)` : 'translate(0px, 0px)' }}
+              style={{ transform: `translate(${target.x - rest.x}px, ${target.y - rest.y}px)` }}
             >
-              <circle cx={rest.x} cy={rest.y} r={DOT_R} className="fill-surface-card" />
+              <circle
+                cx={rest.x}
+                cy={rest.y}
+                r={DOT_R}
+                strokeWidth={hollow ? 2 : 0}
+                strokeDasharray={hollow ? '3 2.5' : undefined}
+                className={hollow ? `fill-surface-card ${AUD_STROKE[key]}` : 'fill-surface-card'}
+              />
               <text x={rest.x} y={rest.y + 4.5} textAnchor="middle" className="pointer-events-none fill-brand-navy font-heading text-[13px] font-bold">
                 {meta?.n}
               </text>
             </g>
             <circle cx={marker.x} cy={marker.y} r={7} strokeWidth={2.5} className={`fill-surface-card ${AUD_STROKE[key]}`} />
             <circle cx={marker.x} cy={marker.y} r={3} className={AUD_FILL[key]} />
-            <text x={label.x} y={label.y + 5} textAnchor="middle" className="pointer-events-none fill-brand-navy font-heading text-[15px] font-bold">
-              {score ?? '—'}
-            </text>
+            {showResults ? (
+              <>
+                <text x={label.x} y={label.y + 1} textAnchor="middle" className="pointer-events-none fill-brand-navy font-heading text-[15px] font-bold">
+                  {arcLabel(headline)}
+                </text>
+                <text x={label.x} y={label.y + 14} textAnchor="middle" className="pointer-events-none fill-text-secondary font-body text-[9px]">
+                  {headline ? ARC_METRIC[headline.id] ?? headline.label : 'not connected'}
+                </text>
+              </>
+            ) : (
+              <text x={label.x} y={label.y + 5} textAnchor="middle" className="pointer-events-none fill-brand-navy font-heading text-[15px] font-bold">
+                {score ?? '—'}
+              </text>
+            )}
           </g>
         )
       })}
+      <g aria-hidden="true" className={`pointer-events-none transition-opacity duration-300 motion-reduce:transition-none ${showResults ? 'opacity-100' : 'opacity-0'}`}>
+        <path d={`M ${b0.x} ${b0.y} A ${baseR} ${baseR} 0 0 1 ${b1.x} ${b1.y}`} strokeWidth={1.2} strokeDasharray="3 4" className="fill-none stroke-brand-navy opacity-60" />
+        <text x={b1.x + 4} y={CY + 11} className="fill-text-secondary font-heading text-[8px] font-semibold tracking-wide">BASELINE</text>
+      </g>
       <path d={`M ${CX - R_CORE + 6} ${CY} A ${R_CORE - 6} ${R_CORE - 6} 0 0 1 ${CX + R_CORE - 6} ${CY} Z`} className="fill-aud-core" />
-      <text x={CX} y={CY - 30} textAnchor="middle" className="fill-text-inverse font-heading text-[38px] font-bold">
-        {overall ?? '—'}
-      </text>
-      <text x={CX} y={CY - 12} textAnchor="middle" className="fill-text-inverse font-body text-[10px]">
-        overall visibility
-      </text>
+      {showResults ? (
+        <>
+          <text x={CX} y={CY - 30} textAnchor="middle" className="fill-text-inverse font-heading text-[30px] font-bold">
+            {results!.measurable ? `${results!.ahead} of ${results!.measurable}` : '—'}
+          </text>
+          <text x={CX} y={CY - 12} textAnchor="middle" className="fill-text-inverse font-body text-[10px]">
+            {results!.measurable ? 'audiences ahead of baseline' : 'no baseline yet'}
+          </text>
+        </>
+      ) : (
+        <>
+          <text x={CX} y={CY - 30} textAnchor="middle" className="fill-text-inverse font-heading text-[38px] font-bold">
+            {overall ?? '—'}
+          </text>
+          <text x={CX} y={CY - 12} textAnchor="middle" className="fill-text-inverse font-body text-[10px]">
+            overall visibility
+          </text>
+        </>
+      )}
       {interactive &&
+        !showResults &&
         bands.map(({ key, midDeg, scoreR }) => {
           const p = pillCentre(scoreR, midDeg)
           const isActive = active === key

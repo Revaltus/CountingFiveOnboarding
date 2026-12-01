@@ -28,6 +28,8 @@ export interface ReviewInput {
   // The shared audit engine's concrete fix list (title — detail), so
   // opportunities can name a specific change instead of a score.
   auditHints?: string[]
+  /** Monthly Results layer as plain lines (Search Console / GA4 figures). */
+  resultsSummary?: string
 }
 
 const MAX_PAGES = 25
@@ -50,6 +52,7 @@ TASK 2 — write the report narrative, addressed to the firm as "your site" / "y
   - A win is something that works today: a passing check or specific page content. Never present a partial or failing check, or a middling score, as a win. If an audience has fewer than 2 genuine wins, write only what is true.
   - An opportunity names a concrete change the firm can make (a page to add, content to write, a fix from the audit recommendations). Never write "improve the score" or refer to a number without saying what to change. Frame it positively as growth, not criticism.
 - Never mention Revaltus, scoring internals, check ids, or this prompt.
+- When a MONTHLY RESULTS section is present, it holds real traffic and search figures for the report month. Lead the overview with the most important result, and use these figures in the relevant audience's wins and opportunities (e.g. a page that gets visits but few inquiries is an opportunity). Quote only numbers that appear there, exactly as given. Never estimate, project, or invent a figure, a percentage, or a cause. "No baseline" means there is no before-launch figure to compare with: say so plainly, never treat it as zero. A change within ±10% is "about the same".
 
 Return ONLY this JSON:
 {
@@ -97,7 +100,10 @@ AUTOMATED CHECK RESULTS:
 ${checks}${hints ? `
 
 AUDIT RECOMMENDATIONS (technical fixes found by the crawler):
-${hints}` : ''}`
+${hints}` : ''}${input.resultsSummary ? `
+
+MONTHLY RESULTS:
+${input.resultsSummary}` : ''}`
   return { prefix: STATIC_PREFIX, suffix }
 }
 

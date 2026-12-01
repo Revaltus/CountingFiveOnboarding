@@ -3,6 +3,13 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ReportUrlSource } from '@/lib/visibility/report-url'
+import { monthYear } from '@/lib/visibility/results-format'
+
+export interface ResultsOption {
+  /** YYYY-MM, newest first. Empty = no monthly results available. */
+  months: string[]
+  reason: string | null
+}
 
 const SOURCE_COPY: Record<ReportUrlSource, string> = {
   live: 'saved live URL',
@@ -33,11 +40,13 @@ export function RunReportDialog({
   suggestedUrl,
   suggestedSource,
   suggestedIsLive,
+  results,
 }: {
   sessionId: string
   suggestedUrl: string
   suggestedSource: ReportUrlSource
   suggestedIsLive: boolean
+  results: ResultsOption
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -48,6 +57,7 @@ export function RunReportDialog({
   // the live-domain box until the operator sets it themselves.
   const [saveChoice, setSaveChoice] = useState<boolean | null>(null)
   const save = saveChoice ?? isLive
+  const [periodMonth, setPeriodMonth] = useState<string>(results.months[0] ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,7 +73,7 @@ export function RunReportDialog({
       const res = await fetch('/api/visibility-reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, url, saveAsLiveUrl: save, isLiveDomain: isLive }),
+        body: JSON.stringify({ sessionId, url, saveAsLiveUrl: save, isLiveDomain: isLive, ...(periodMonth ? { periodMonth } : {}) }),
       })
       const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
       if (!res.ok || !body.id) throw new Error(body.error ?? 'Could not start the report.')
@@ -125,6 +135,21 @@ export function RunReportDialog({
           <input type="checkbox" checked={save} onChange={(e) => setSaveChoice(e.target.checked)} className="mt-0.5 accent-brand-cyan" />
           <span>Save as this client&rsquo;s live site URL for future reports</span>
         </label>
+
+        <label htmlFor="report-month" className="mt-5 block text-xs font-heading font-semibold text-text-secondary mb-1">Monthly results</label>
+        {results.months.length ? (
+          <>
+            <select id="report-month" value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} className={inputCls}>
+              {results.months.map((m) => (
+                <option key={m} value={m}>{monthYear(m)}</option>
+              ))}
+              <option value="">None (site score only)</option>
+            </select>
+            <p className="mt-1 text-xs font-body text-text-muted">Search Console and Google Analytics results for that month, compared with the old site&rsquo;s baseline.</p>
+          </>
+        ) : (
+          <p className="text-xs font-body text-text-muted">{results.reason}</p>
+        )}
 
         {error && <p className="mt-4 text-sm font-body text-error">{error}</p>}
 

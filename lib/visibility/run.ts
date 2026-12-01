@@ -30,6 +30,8 @@ export interface RunVisibilityInput {
   isLiveDomain: boolean
   ctx: TokenContext
   deadline: number
+  /** The Results layer as prompt lines, so the narrative can use real figures. */
+  resultsSummary?: string
   onProgress?: (stage: VisibilityStage, detail: string) => Promise<void>
 }
 
@@ -100,6 +102,7 @@ export async function runVisibilityReport(
       index,
       checks: deterministic,
       auditHints: (audit.recommendations ?? []).map((r) => `${r.title} — ${r.detail}`),
+      resultsSummary: input.resultsSummary,
       ctx: input.ctx,
     })),
     input.isLiveDomain

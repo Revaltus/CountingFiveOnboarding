@@ -6,6 +6,7 @@ import { isUuid } from '@/lib/design/input-validation'
 import { createServerClient } from '@/lib/supabase/server'
 import { coerceNarrative } from '@/lib/visibility/narrative'
 import { loadTrend } from '@/lib/visibility/trend'
+import { asResultsLayer } from '@/lib/visibility/results-format'
 import type { VisibilityResult } from '@/lib/visibility/types'
 import type { SessionSchema } from '@/types/session-schema'
 
@@ -45,6 +46,7 @@ export default async function VisibilityReportPage({ params }: { params: Promise
         result={report.result as unknown as VisibilityResult}
         narrative={narrative}
         trend={trend}
+        results={asResultsLayer(report.results)}
         createdAt={report.created_at}
       />
     </main>

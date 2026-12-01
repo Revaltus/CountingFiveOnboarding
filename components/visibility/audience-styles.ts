@@ -83,3 +83,12 @@ export const STATUS_CLS: Record<CheckStatus, string> = {
 
 // DOM id of an audience's collapsible report section, opened from the arc.
 export const audienceSectionId = (key: AudienceKey) => `aud-${key}`
+
+// Mini wedge rings, outer → inner (base, mid, light).
+export const AUD_RING_FILL: Record<AudienceKey, [string, string, string]> = {
+  prospects: ['fill-aud-prospects', 'fill-aud-prospects-mid', 'fill-aud-prospects-light'],
+  niche: ['fill-aud-niche', 'fill-aud-niche-mid', 'fill-aud-niche-light'],
+  talent: ['fill-aud-talent', 'fill-aud-talent-mid', 'fill-aud-talent-light'],
+  search: ['fill-aud-search', 'fill-aud-search-mid', 'fill-aud-search-light'],
+  ai: ['fill-aud-ai', 'fill-aud-ai-mid', 'fill-aud-ai-light'],
+}

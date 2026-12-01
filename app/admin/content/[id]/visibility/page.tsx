@@ -6,6 +6,8 @@ import { getAccessibleSessionIds, getCurrentUser, hasOnboardingAccess } from '@/
 import { createServerClient } from '@/lib/supabase/server'
 import { isLiveHost } from '@/lib/visibility/live-host'
 import { resolveDefaultReportUrl } from '@/lib/visibility/report-url'
+import { lastCompleteMonth, monthRange } from '@/lib/site-data/monthly'
+import type { ResultsOption } from '@/components/visibility/RunReportDialog'
 import type { AudienceScores } from '@/lib/visibility/types'
 import type { SessionSchema } from '@/types/session-schema'
 
@@ -22,7 +24,7 @@ export default async function VisibilityReportsPage({ params }: { params: Promis
   }
 
   const supabase = createServerClient()
-  const [{ data: session }, { data: job }, { data: rows }] = await Promise.all([
+  const [{ data: session }, { data: job }, { data: rows }, { data: conn }] = await Promise.all([
     supabase.from('sessions').select('id, website_url, live_site_url, schema_data').eq('id', id).maybeSingle(),
     supabase.from('content_jobs').select('id, github_repo, phase').eq('session_id', id).maybeSingle(),
     supabase
@@ -31,6 +33,7 @@ export default async function VisibilityReportsPage({ params }: { params: Promis
       .eq('session_id', id)
       .order('created_at', { ascending: false })
       .limit(50),
+    supabase.from('site_data_connections').select('launch_date, gsc_status, ga4_status').eq('session_id', id).maybeSingle(),
   ])
   if (!session) notFound()
 
@@ -43,6 +46,8 @@ export default async function VisibilityReportsPage({ params }: { params: Promis
     jobId: job?.id ?? null,
     githubRepo: job?.github_repo ?? null,
   })
+
+  const resultsOption = monthlyResultsOption(conn, new Date())
 
   const reports: ReportListRow[] = (rows ?? []).map((r) => ({
     id: r.id,
@@ -74,6 +79,7 @@ export default async function VisibilityReportsPage({ params }: { params: Promis
             suggestedUrl={suggested.url ?? ''}
             suggestedSource={suggested.source}
             suggestedIsLive={suggested.url ? isLiveHost(suggested.url) : true}
+            results={resultsOption}
           />
         </div>
       </div>
@@ -81,4 +87,20 @@ export default async function VisibilityReportsPage({ params }: { params: Promis
       <ReportList sessionId={id} reports={reports} />
     </main>
   )
+}
+
+// Which months the run dialog can add Results for: launch month → last
+// complete month, newest first. Needs a launch date and a connected Google source.
+function monthlyResultsOption(
+  conn: { launch_date: string | null; gsc_status: string; ga4_status: string } | null,
+  now: Date
+): ResultsOption {
+  if (!conn || (conn.gsc_status !== 'ok' && conn.ga4_status !== 'ok')) {
+    return { months: [], reason: 'Connect Search Console or Google Analytics on the Measurement page to add monthly results.' }
+  }
+  if (!conn.launch_date) return { months: [], reason: 'Set the launch date on the Measurement page to add monthly results.' }
+  const last = lastCompleteMonth(now)
+  const first = conn.launch_date.slice(0, 7)
+  if (first > last) return { months: [], reason: 'The first monthly results are available once a full month has passed since launch.' }
+  return { months: monthRange(first, last).reverse(), reason: null }
 }

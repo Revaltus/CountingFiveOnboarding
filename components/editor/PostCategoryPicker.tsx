@@ -108,6 +108,8 @@ export default function PostCategoryPicker({
   }, [base])
 
   useEffect(() => {
+    // Data-loading-on-mount pattern; setState happens only after the fetch resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
 

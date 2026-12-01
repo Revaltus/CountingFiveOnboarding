@@ -63,6 +63,12 @@ export function matchGa4Property(props: Ga4Property[], apexes: string[], preferr
   return null
 }
 
+/** When the property was created: months before it hold no data (not zero traffic). */
+export async function ga4PropertyCreateTime(propertyId: string): Promise<string | null> {
+  const r = await googleJson<{ createTime?: string }>(GA_SCOPE, `${ADMIN}/properties/${propertyId}`)
+  return r.createTime ?? null
+}
+
 export interface Ga4ReportRequest {
   dateRanges: Array<{ startDate: string; endDate: string }>
   dimensions: Array<{ name: string }>

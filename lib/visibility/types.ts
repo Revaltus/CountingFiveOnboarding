@@ -2,6 +2,9 @@ import type { CategoryScoreMap, Grade } from '@/types/audit-result'
 
 export type AudienceKey = 'prospects' | 'niche' | 'talent' | 'search' | 'ai'
 
+/** A report run is refused after this many attempts (run route + auto-draft retries). */
+export const MAX_REPORT_RUN_ATTEMPTS = 5
+
 export type CheckStatus = 'pass' | 'partial' | 'fail' | 'na'
 
 export interface CheckResult {
@@ -54,7 +57,7 @@ export interface VisibilityNarrative {
   audiences: Record<AudienceKey, VisibilityNarrativeSection>
 }
 
-export type UnavailablePiece = 'ranks' | 'gbp' | 'probe' | 'ai_review'
+export type UnavailablePiece = 'ranks' | 'gbp' | 'probe' | 'ai_review' | 'results'
 
 export interface VisibilityResult {
   rubricVersion: string
@@ -74,4 +77,6 @@ export interface VisibilityResult {
   gbp: GbpEvidence | null
   probe: ProbeResult[] | null
   unavailable: UnavailablePiece[]
+  /** Why the monthly Results layer is missing (with 'results' in unavailable). */
+  resultsReason?: string
 }

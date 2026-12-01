@@ -73,6 +73,14 @@ describe('POST /api/visibility-reports', () => {
     expect(h.writes.find((w) => w.op === 'insert')?.payload.is_live_domain).toBe(false)
   })
 
+  it('stores the Results month and rejects a malformed one', async () => {
+    await post({ sessionId: SESSION, url: 'firm.com', saveAsLiveUrl: false, periodMonth: '2026-11' })
+    expect(h.writes.find((w) => w.op === 'insert')?.payload.period_month).toBe('2026-11-01')
+    h.writes = []
+    expect((await post({ sessionId: SESSION, url: 'firm.com', periodMonth: '2026-13' })).status).toBe(400)
+    expect(h.writes).toHaveLength(0)
+  })
+
   it('passes through the gate response (editor / unassigned manager)', async () => {
     h.gate = { status: 403 }
     const res = await post({ sessionId: SESSION, url: 'firm.com', saveAsLiveUrl: false })

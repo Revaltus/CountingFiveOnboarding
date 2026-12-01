@@ -14,17 +14,23 @@ interface CreateReportBody {
   url: string
   saveAsLiveUrl: boolean
   isLiveDomain?: boolean
+  /** YYYY-MM: adds that month's Results layer (Search Console / GA4 vs baseline). */
+  periodMonth?: string
 }
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
 function parseBody(raw: unknown): CreateReportBody | null {
   if (!raw || typeof raw !== 'object') return null
   const b = raw as Record<string, unknown>
   if (typeof b.sessionId !== 'string' || typeof b.url !== 'string') return null
+  if (b.periodMonth !== undefined && b.periodMonth !== null && (typeof b.periodMonth !== 'string' || !MONTH_RE.test(b.periodMonth))) return null
   return {
     sessionId: b.sessionId,
     url: b.url,
     saveAsLiveUrl: b.saveAsLiveUrl === true,
     isLiveDomain: typeof b.isLiveDomain === 'boolean' ? b.isLiveDomain : undefined,
+    periodMonth: typeof b.periodMonth === 'string' ? b.periodMonth : undefined,
   }
 }
 
@@ -59,6 +65,7 @@ export async function POST(req: Request) {
       domain: normalizeDomain(url),
       is_live_domain: body.isLiveDomain ?? isLiveHost(url),
       created_by: gate.user.id,
+      period_month: body.periodMonth ? `${body.periodMonth}-01` : null,
     })
     .select('id')
     .single()
