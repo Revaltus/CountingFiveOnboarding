@@ -26,10 +26,11 @@ export function validatePostDateEdit(args: {
   if (!POST_PATH_RE.test(args.path)) return null
   const next = readDate(args.nextContent)
   if (next === null) return null
+  // Unchanged dates pass untouched, so legacy non-ISO dates stay saveable.
+  if (next === readDate(args.prevContent)) return null
   if (!isValidPostDate(next)) {
     return `The post date "${next}" is not valid. Use a real calendar day in YYYY-MM-DD format, e.g. date: 2026-03-15.`
   }
-  if (next === readDate(args.prevContent)) return null
   if (isScheduled(next, args.today ?? todayInSiteTz()) && !templateSupportsScheduling(args.templateVersion)) {
     return `A future post date (${next}) would publish immediately on this site's current template. Please update the site template to schedule posts, or use today's date or earlier.`
   }

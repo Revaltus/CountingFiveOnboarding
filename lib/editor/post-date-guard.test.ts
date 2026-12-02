@@ -23,4 +23,13 @@ describe('validatePostDateEdit', () => {
     expect(validatePostDateEdit({ ...base, nextContent: post('2026-01-01') })).toBeNull()
     expect(validatePostDateEdit({ ...base, nextContent: post() })).toBeNull()
   })
+  it('lets an unchanged invalid legacy date through', () => {
+    expect(validatePostDateEdit({ ...base, prevContent: post('"March 5, 2026"'), nextContent: post('"March 5, 2026"') })).toBeNull()
+  })
+  it('rejects a change to an invalid date', () => {
+    expect(validatePostDateEdit({ ...base, prevContent: post('2026-01-01'), nextContent: post('"March 5, 2026"') })).toContain('YYYY-MM-DD')
+  })
+  it('keeps an unchanged quoted future date editable on an old template', () => {
+    expect(validatePostDateEdit({ ...base, prevContent: post('"2027-01-01"'), nextContent: post('"2027-01-01"') })).toBeNull()
+  })
 })
