@@ -185,6 +185,8 @@ class RV_Blog_Sync {
 			isset( $post['html'] ) ? $post['html'] : '',
 			isset( $post['excerpt'] ) ? $post['excerpt'] : '',
 			isset( $post['date_gmt'] ) ? $post['date_gmt'] : '',
+			isset( $post['date_local'] ) ? (string) $post['date_local'] : '',
+			isset( $post['status'] ) ? (string) $post['status'] : '',
 			$tags,
 			isset( $post['meta_title'] ) ? $post['meta_title'] : '',
 			isset( $post['meta_description'] ) ? $post['meta_description'] : '',
@@ -234,6 +236,51 @@ class RV_Blog_Sync {
 	}
 
 	/**
+	 * The dates and status to write for a feed post, or null when it has none.
+	 *
+	 * A day-only `date_local` is published at 06:00 site-local time, so the
+	 * day is the same on the blog and in Revaltus (no UTC off-by-one). A date
+	 * that is today is never future: before 06:00 local it uses 00:00:00. Older
+	 * feeds only send `date_gmt`, used as-is. The status comes from comparing
+	 * the resulting GMT time with now, not from the feed's `status`: a future
+	 * time stays 'future' and WordPress publishes it itself when it arrives;
+	 * a time that has passed (including a post moved back from the future) is
+	 * 'publish'.
+	 *
+	 * @return array|null { post_date, post_date_gmt, status }
+	 */
+	public static function post_dates( $post ) {
+		$local = isset( $post['date_local'] ) ? trim( (string) $post['date_local'] ) : '';
+		$now   = current_time( 'timestamp', true );
+		if ( 1 === preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $local, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+			$date     = $local . ' 06:00:00';
+			$date_gmt = get_gmt_from_date( $date );
+			$future   = $local > current_time( 'Y-m-d' );
+			if ( ! $future && strtotime( $date_gmt . ' UTC' ) > $now ) {
+				// Today (or earlier) but before 06:00 local: keep it live, at
+				// local midnight, rather than pulling it back to Scheduled.
+				$date     = $local . ' 00:00:00';
+				$date_gmt = get_gmt_from_date( $date );
+			}
+			return array(
+				'post_date'     => $date,
+				'post_date_gmt' => $date_gmt,
+				'status'        => $future ? 'future' : 'publish',
+			);
+		}
+		if ( empty( $post['date_gmt'] ) ) {
+			return null;
+		}
+		$date_gmt = (string) $post['date_gmt'];
+		$ts       = strtotime( $date_gmt . ' UTC' );
+		return array(
+			'post_date'     => get_date_from_gmt( $date_gmt ),
+			'post_date_gmt' => $date_gmt,
+			'status'        => ( false !== $ts && $ts > $now ) ? 'future' : 'publish',
+		);
+	}
+
+	/**
 	 * Insert or update a single post, matched by slug. Returns 'created' or
 	 * 'updated'. Stamps the content hash on success so the next run can skip it.
 	 *
@@ -261,6 +308,7 @@ class RV_Blog_Sync {
 		$postarr = array(
 			'post_type'    => 'post',
 			'post_status'  => 'publish',
+			'edit_date'    => true,
 			'post_name'    => $slug,
 			// Our feed HTML uses only tags inside wp_kses_post's allowlist, so no
 			// special unfiltered handling is needed. wp_slash survives the
@@ -277,9 +325,11 @@ class RV_Blog_Sync {
 			}
 		}
 
-		if ( ! empty( $post['date_gmt'] ) ) {
-			$postarr['post_date_gmt'] = $post['date_gmt'];
-			$postarr['post_date']     = get_date_from_gmt( $post['date_gmt'] );
+		$dates = self::post_dates( $post );
+		if ( $dates ) {
+			$postarr['post_date']     = $dates['post_date'];
+			$postarr['post_date_gmt'] = $dates['post_date_gmt'];
+			$postarr['post_status']   = $dates['status'];
 		}
 
 		if ( $existing ) {
@@ -312,7 +362,7 @@ class RV_Blog_Sync {
 				return 'error'; // Left as an un-hashed draft; retried next run.
 			}
 			$postarr['ID']           = $post_id;
-			$postarr['post_status']  = 'publish';
+			$postarr['post_status']  = $dates ? $dates['status'] : 'publish';
 			$postarr['post_content'] = wp_slash( $content );
 			$result = wp_update_post( $postarr, true );
 			if ( is_wp_error( $result ) || ! $result ) {
@@ -487,7 +537,7 @@ class RV_Blog_Sync {
 		$query = new WP_Query(
 			array(
 				'post_type'      => 'post',
-				'post_status'    => 'publish',
+				'post_status'    => array( 'publish', 'future' ),
 				'meta_key'       => '_rv_synced',
 				'meta_value'     => 1,
 				'posts_per_page' => -1,

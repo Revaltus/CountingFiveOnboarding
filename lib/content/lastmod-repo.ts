@@ -18,6 +18,9 @@ import {
   serializeLastmodFile,
   type ChangedPath,
 } from './lastmod-manifest'
+import { splitFile } from '@/lib/editor/frontmatter'
+import { todayInSiteTz } from '@/lib/content/post-dates'
+import { dropScheduledPosts } from '@/lib/content/post-dates-bulk'
 import { MEASUREMENT_PATH, parseRepoMeasurementFile } from './measurement-file'
 
 async function readOptional(slug: string, path: string, branch: string): Promise<{ content: string; sha: string } | null> {
@@ -44,6 +47,17 @@ export async function stampLastmodOnDraft(slug: string, now: Date): Promise<Chan
   return changes
 }
 
+async function withoutScheduledPosts(slug: string, changes: ChangedPath[]): Promise<ChangedPath[]> {
+  const dates = new Map<string, string>()
+  for (const c of changes) {
+    if (c.status === 'removed' || !c.path.startsWith('content/posts/')) continue
+    const blob = await readOptional(slug, c.path, MAIN_BRANCH)
+    const raw = splitFile(blob?.content ?? '').frontmatter?.fields['date'] ?? ''
+    dates.set(c.path, raw.trim().replace(/^(["'])(.*)\1$/, '$2'))
+  }
+  return dropScheduledPosts(changes, dates, todayInSiteTz())
+}
+
 const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
 
 // Tell Bing/Yandex/Seznam/Naver which URLs just changed. Live domains only (a
@@ -54,7 +68,7 @@ export async function pingIndexNowForChanges(args: {
   liveSiteUrl: string | null
   changes: ChangedPath[]
 }): Promise<{ pinged: number; skipped?: string }> {
-  const { slug, liveSiteUrl, changes } = args
+  const { slug, liveSiteUrl } = args
   if (!liveSiteUrl || !isLiveHost(liveSiteUrl)) return { pinged: 0, skipped: 'not a live domain' }
   const measurement = await readOptional(slug, MEASUREMENT_PATH, MAIN_BRANCH)
   const key = measurement ? parseRepoMeasurementFile(measurement.content)?.indexNowKey : undefined
@@ -68,6 +82,9 @@ export async function pingIndexNowForChanges(args: {
     .then(async (r) => r.ok && (await r.text()).trim() === key)
     .catch(() => false)
   if (!keyLive) return { pinged: 0, skipped: 'key file not live yet' }
+
+  // A scheduled post is not live yet (the build hides it), so pinging it would hit a 404.
+  const changes = await withoutScheduledPosts(slug, args.changes)
 
   const blogFile = await readOptional(slug, 'content/blog.json', MAIN_BRANCH)
   let blogRaw: unknown = null

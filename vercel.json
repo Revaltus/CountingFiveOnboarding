@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/site-data-monthly",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/release-scheduled-posts",
+      "schedule": "0 10 * * *"
     }
   ],
   "functions": {
@@ -47,6 +51,9 @@
     },
     "app/api/cron/nudge-design-runs/route.ts": {
       "maxDuration": 90
+    },
+    "app/api/cron/release-scheduled-posts/route.ts": {
+      "maxDuration": 300
     }
   }
 }

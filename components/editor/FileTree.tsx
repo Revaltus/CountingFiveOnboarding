@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { pageSegments, sortPages } from '@/lib/editor/page-paths'
 import type { Move } from '@/lib/editor/nav-urls'
 import SidebarPagesNav from './SidebarPagesNav'
+import { scheduledBadgeLabel } from './post-dates-dialog-logic'
 
 export type TreeFile = { path: string; sha: string }
 
@@ -140,6 +141,9 @@ export default function FileTree({
   onNewPage,
   onBulkMove,
   onNavCommit,
+  postDates,
+  postDatesToday,
+  onChangeDates,
 }: {
   entries: TreeFile[]
   selectedPath: string | null
@@ -172,9 +176,18 @@ export default function FileTree({
   ) => Promise<boolean>
   // Persist an inline navigation change (reorder / nest / show-hide) immediately.
   onNavCommit?: (contents: string, moves: Move[]) => Promise<boolean>
+  // Post date + scheduled flag by path (draft branch), for the Scheduled badge/filter.
+  postDates?: Record<string, { date: string; scheduled: boolean }>
+  postDatesToday?: string
+  // Opens the bulk "Change dates…" dialog.
+  onChangeDates?: () => void
 }) {
+  const [scheduledOnly, setScheduledOnly] = useState(false)
   const pages = sortPages(entries.filter((e) => isPage(e.path)))
   const posts = entries.filter((e) => isPost(e.path))
+  const scheduledCount = posts.filter((p) => postDates?.[p.path]?.scheduled).length
+  const visiblePosts =
+    scheduledOnly && scheduledCount > 0 ? posts.filter((p) => postDates?.[p.path]?.scheduled) : posts
   const drafts = entries.filter((e) => isDraft(e.path))
   const socialBySlug = new Map(
     entries
@@ -493,12 +506,41 @@ export default function FileTree({
         </div>
       )}
 
-      <SectionHeader
-        label="Resources"
-        count={posts.length}
-        open={open.resources}
-        onToggle={() => toggle('resources')}
-      />
+      <div className="flex items-center justify-between gap-2 pr-1">
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <SectionHeader
+            label="Resources"
+            count={posts.length}
+            open={open.resources}
+            onToggle={() => toggle('resources')}
+          />
+        </div>
+        {onChangeDates && posts.length > 0 && (
+          <button
+            type="button"
+            onClick={onChangeDates}
+            className="mb-1 shrink-0 rounded-pill bg-brand-cyan px-2.5 py-0.5 font-heading text-[10px] font-semibold text-text-inverse transition-all hover:bg-brand-cyan-dark"
+          >
+            Change dates…
+          </button>
+        )}
+      </div>
+      {open.resources && scheduledCount > 0 && (
+        <div className="mb-1 pl-[18px]">
+          <button
+            type="button"
+            aria-pressed={scheduledOnly}
+            onClick={() => setScheduledOnly((v) => !v)}
+            className={`rounded-full border px-2 py-0.5 font-heading text-[10px] font-semibold transition-colors ${
+              scheduledOnly
+                ? 'border-info bg-info/10 text-info'
+                : 'border-border-default text-text-muted hover:bg-surface-subtle'
+            }`}
+          >
+            Scheduled ({scheduledCount})
+          </button>
+        </div>
+      )}
       {open.resources && (
         <ul className="mb-4 pl-[18px]">
           <li className="mb-2">
@@ -534,7 +576,7 @@ export default function FileTree({
           {posts.length === 0 ? (
             <li className="text-xs text-text-muted px-2 py-1">No posts drafted yet.</li>
           ) : (
-            posts.map((p) => {
+            visiblePosts.map((p) => {
               const slug = p.path.slice('content/posts/'.length, -3)
               const social = socialBySlug.get(slug)
               return (
@@ -546,6 +588,11 @@ export default function FileTree({
                     {p.path.split('/').pop()}
                     {dirtyPaths.has(p.path) && <DirtyDot />}
                     {editCounts?.[p.path] ? <EditCountBadge n={editCounts[p.path]} /> : null}
+                    {postDates?.[p.path]?.scheduled && postDatesToday && (
+                      <span className="ml-1.5 inline-flex items-center rounded-full border border-info/40 bg-info/10 px-1.5 py-0.5 align-middle font-heading text-[9px] font-semibold text-info">
+                        {scheduledBadgeLabel(postDates[p.path].date, postDatesToday)}
+                      </span>
+                    )}
                   </button>
                   {social && (
                     <button

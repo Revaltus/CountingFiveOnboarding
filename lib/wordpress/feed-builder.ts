@@ -13,6 +13,7 @@ import { markdownToHtml, type ImageResolver } from '@/lib/content/divi/markdown'
 import { localImageFilename } from '@/lib/editor/page-images'
 import { listTree, readTextBlobs, readFile, FileNotFoundError, MAIN_BRANCH } from '@/lib/github/repo-files'
 import { CATEGORIES_PATH, parseCategoriesFileDetailed, readPostCategoryIds } from '@/lib/content/blog-categories'
+import { isScheduled, isValidPostDate, todayInSiteTz } from '@/lib/content/post-dates'
 import { assetUrlFor, type HeroImage } from './assets'
 
 export type WpFeedCategory = { id: string; name: string; slug: string; description: string }
@@ -23,6 +24,8 @@ export type WpFeedPost = {
   html: string
   excerpt: string
   date_gmt: string // "YYYY-MM-DD HH:MM:SS" (GMT), or '' when absent
+  date_local: string // bare "YYYY-MM-DD" (site-local day) when valid, else ''
+  status: 'publish' | 'future' // 'future' when date_local is after today in the site timezone
   tags: string[]
   categories: string[] // category ids (registry: feed.categories)
   author: string | null
@@ -45,6 +48,9 @@ export type FeedOptions = {
   // Category ids from a valid content/categories.json: post ids are filtered to
   // this set. null/absent (no valid file) passes ids through unfiltered.
   knownCategoryIds?: ReadonlySet<string> | null
+  // Site-local "today" (YYYY-MM-DD) for the publish/future split. Defaults to
+  // todayInSiteTz(); buildFeed computes it once per feed.
+  today?: string
 }
 
 // Plugins send X-RV-Plugin-Version from 1.3.0 on; absent means older.
@@ -222,12 +228,16 @@ export function postFromRepoFile(
   const html = markdownToHtml(stripInlineSeoSection(body), {
     resolveImage: bodyImageResolver(opts, inline),
   })
+  const rawDate = unquote(frontmatter?.fields['date'] ?? '').trim()
+  const validDate = isValidPostDate(rawDate)
   return {
     slug,
     title: scalar(frontmatter, 'title') || slug,
     html,
     excerpt: scalar(frontmatter, 'excerpt'),
     date_gmt: normalizeDate(frontmatter?.fields['date'] ?? ''),
+    date_local: validDate ? rawDate : '',
+    status: isScheduled(rawDate, opts.today ?? todayInSiteTz()) ? 'future' : 'publish',
     tags: parseTags(frontmatter),
     categories: postCategoryIds(content, opts),
     author: scalar(frontmatter, 'author') || null,
@@ -245,7 +255,7 @@ export function postFromRepoFile(
 // through a single bounded pool to stay under GitHub's secondary rate limit.
 export async function buildFeed(
   githubRepo: string,
-  opts: Omit<FeedOptions, 'assetShas' | 'knownCategoryIds'>
+  opts: Omit<FeedOptions, 'assetShas' | 'knownCategoryIds' | 'today'>
 ): Promise<{ posts: WpFeedPost[]; categories: WpFeedCategory[] | null }> {
   const categories = await readCategories(githubRepo)
   const knownCategoryIds = categories ? new Set(categories.map((c) => c.id)) : null
@@ -263,9 +273,10 @@ export async function buildFeed(
     if (!name.includes('/')) assetShas.set(name, e.sha)
   }
 
+  const today = todayInSiteTz()
   const posts: WpFeedPost[] = []
   for (const f of await readTextBlobs(githubRepo, entries)) {
-    const post = postFromRepoFile(f.path, f.content, { ...opts, assetShas, knownCategoryIds })
+    const post = postFromRepoFile(f.path, f.content, { ...opts, assetShas, knownCategoryIds, today })
     if (post) posts.push(post)
   }
   return { posts, categories }

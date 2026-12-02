@@ -5,13 +5,17 @@ import { resolveEditContext } from '../_helpers'
 import { safePath, CONTENT_MD_RE, ADMIN_BLOCKED_CONFIG } from '../_path'
 import { reviewContentEdit } from '@/lib/content/content-edit-review'
 import { validateFrontmatterYaml } from '@/lib/editor/frontmatter-yaml'
+import { validatePostDateEdit } from '@/lib/editor/post-date-guard'
+import { readDraftTemplateVersion } from '@/lib/design/capabilities-read'
 import { normalizeRedirectSources, pageUrlsFromPaths, validateRedirectsCsv } from '@/lib/editor/redirects'
 import { readBlogPath } from '@/lib/editor/relocate'
 import {
   DRAFT_BRANCH,
+  FileNotFoundError,
   StaleShaError,
   ensureDraftBranch,
   listTree,
+  readFile,
   writeFile,
 } from '@/lib/github/repo-files'
 
@@ -67,6 +71,26 @@ export async function PATCH(
     // hard-fails the site's `next build`, so refuse it before it reaches draft.
     const yamlError = validateFrontmatterYaml(contents)
     if (yamlError) return NextResponse.json({ error: yamlError }, { status: 422 })
+    if (path.startsWith('content/posts/') || path.startsWith('content/drafts/posts/')) {
+      let prevContent: string | null = null
+      let templateVersion: string | null = null
+      try {
+        await ensureDraftBranch(ctx.githubRepo)
+        const [prev, version] = await Promise.all([
+          readFile(ctx.githubRepo, path, DRAFT_BRANCH).catch((err: unknown) => {
+            if (err instanceof FileNotFoundError) return null
+            throw err
+          }),
+          readDraftTemplateVersion(ctx.githubRepo),
+        ])
+        prevContent = prev?.content ?? null
+        templateVersion = version
+      } catch (err) {
+        return internalError('edit:files', err, 'Could not check the post date.')
+      }
+      const dateError = validatePostDateEdit({ path, nextContent: contents, prevContent, templateVersion })
+      if (dateError) return NextResponse.json({ error: dateError }, { status: 422 })
+    }
   }
   const submitted = contents
   if (path === REDIRECTS_PATH) {

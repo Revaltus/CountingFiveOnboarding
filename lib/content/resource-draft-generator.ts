@@ -33,7 +33,9 @@ import {
 import { buildCrossLinkIndex, type InternalLinkTarget } from './internal-link-targets'
 import { buildPostMarkdown } from './post-markdown'
 import { RESERVED_POST_SLUGS } from './blog-categories'
-import { existingPostPath, resolvePostCategories } from './post-category-assign'
+import { existingPostPath, readExistingPostFrontmatter, resolvePostCategories } from './post-category-assign'
+import { resolveRedraftDate } from './published-date'
+import type { Frontmatter } from '@/lib/editor/frontmatter'
 import { stripGeneratorNotesFromBody } from './strip-generator-notes'
 import { insertReverseLinks } from './reverse-linker'
 import { asJson } from '@/lib/supabase/json-typed'
@@ -774,7 +776,19 @@ export async function generateResourceDraft(
       }
     }
 
-    const date = new Date().toISOString().slice(0, 10)
+    // A re-draft keeps the post's date (read once, shared with the category
+    // lookup). A failed read is non-fatal for the date: fall back to today and
+    // let resolvePostCategories re-read (and fail loudly) as before.
+    const existingPath = existingPostPath(idea)
+    let existingFm: Frontmatter | null | undefined
+    if (existingPath) {
+      try {
+        existingFm = await readExistingPostFrontmatter(job.github_repo, existingPath)
+      } catch (err) {
+        console.warn(`[resource-draft] Could not read existing post ${existingPath} for its date:`, err)
+      }
+    }
+    const date = resolveRedraftDate(existingFm)
     const author = activeTeam(schema)[0]?.name ?? null
     const origin = session.website_url.replace(/\/$/, '').replace(/^(?!https?:\/\/)/, 'https://')
     const canonicalUrl = `${origin}/resources/${slug}`
@@ -784,7 +798,8 @@ export async function generateResourceDraft(
     const categories = await resolvePostCategories({
       githubRepo: job.github_repo,
       schema,
-      existingPath: existingPostPath(idea),
+      existingPath,
+      existingFrontmatter: existingFm,
       post: { title: fm.title, excerpt: fm.excerpt, body: postBody },
       sessionId: idea.session_id,
       contentJobId: idea.content_job_id,

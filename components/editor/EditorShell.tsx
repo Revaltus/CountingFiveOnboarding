@@ -16,6 +16,9 @@ import type { EditStatsResponse } from '@/lib/content/edit-stats'
 import ThemeStudio, { type StudioTab } from './ThemeStudio'
 import ClientCenterEditor from './ClientCenterEditor'
 import NewPageDialog from './NewPageDialog'
+import PostDatesDialog from './PostDatesDialog'
+import { pathsToReload } from './post-dates-dialog-logic'
+import type { PostDatesGetResponse } from '@/app/api/edit/[id]/post-dates/route'
 import SiteAssistantChat from './SiteAssistantChat'
 import dynamic from 'next/dynamic'
 import { designPreviewRoute } from '@/lib/editor/design-drawer'
@@ -128,6 +131,9 @@ export default function EditorShell({
     serverContent: string
   } | null>(null)
 
+  const [postDates, setPostDates] = useState<PostDatesGetResponse | null>(null)
+  const [postDatesOpen, setPostDatesOpen] = useState(false)
+
   const refreshStatus = useCallback(async () => {
     const res = await fetch(`/api/edit/${sessionId}/status`)
     if (!res.ok) return
@@ -168,6 +174,16 @@ export default function EditorShell({
     }
   }, [sessionId])
 
+  const refreshPostDates = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/edit/${sessionId}/post-dates`)
+      if (!res.ok) return
+      setPostDates((await res.json()) as PostDatesGetResponse)
+    } catch {
+      /* non-fatal: badges just stay as they were */
+    }
+  }, [sessionId])
+
   useEffect(() => {
     // Standard data-loading-on-mount pattern. setState happens only after
     // the async fetches resolve; ESLint's set-state-in-effect rule still
@@ -175,7 +191,8 @@ export default function EditorShell({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshTree()
     void refreshStatus()
-  }, [refreshTree, refreshStatus])
+    void refreshPostDates()
+  }, [refreshTree, refreshStatus, refreshPostDates])
 
   // Load edit activity once per editor open, for admins only. We intentionally
   // do NOT refetch on every new commit: the stats walk hits the GitHub API, and
@@ -443,6 +460,7 @@ export default function EditorShell({
         await refreshTree()
       }
       await refreshStatus()
+      if (selectedPath.startsWith('content/posts/')) void refreshPostDates()
       if (redirectNotice) setError(redirectNotice)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -1311,6 +1329,13 @@ export default function EditorShell({
             onNewPage={() => setNewPageOpen(true)}
             onBulkMove={bulkMove}
             onNavCommit={commitNav}
+            postDates={
+              postDates
+                ? Object.fromEntries(postDates.posts.map((p) => [p.path, { date: p.date, scheduled: p.scheduled }]))
+                : undefined
+            }
+            postDatesToday={postDates?.today}
+            onChangeDates={postDates ? () => setPostDatesOpen(true) : undefined}
           />
         )}
         {designActive ? (
@@ -1402,6 +1427,27 @@ export default function EditorShell({
             ×
           </button>
         </div>
+      )}
+      {postDatesOpen && postDates && (
+        <PostDatesDialog
+          sessionId={sessionId}
+          data={postDates}
+          dirtyPaths={new Set(dirty.keys())}
+          onClose={() => setPostDatesOpen(false)}
+          onApplied={(paths) => {
+            // The open file may have a new date on the draft: reload it so the
+            // editor's next save can't write a stale buffer back.
+            void (async () => {
+              await Promise.all([refreshPostDates(), refreshTree(), refreshStatus()])
+              const toReload = pathsToReload(
+                paths,
+                new Set(loadedRef.current.keys()),
+                new Set(dirtyRef.current.keys())
+              )
+              await Promise.all(toReload.map((p) => reloadFile(p)))
+            })()
+          }}
+        />
       )}
       {newPageOpen && (
         <NewPageDialog
