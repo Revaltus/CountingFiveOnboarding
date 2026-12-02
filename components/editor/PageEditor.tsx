@@ -28,6 +28,7 @@ import {
 import ImageReplaceControl from './ImageReplaceControl'
 import HeaderImagePicker from './HeaderImagePicker'
 import PostImagesPanel from './PostImagesPanel'
+import { postDateFieldState } from './post-date-field'
 import PostCategoryPicker, { withPostCategories } from './PostCategoryPicker'
 import { readCategoryIdsFromFrontmatter } from '@/lib/content/post-categories'
 import IconPickerControl from './IconPickerControl'
@@ -267,6 +268,36 @@ export default function PageEditor({
           {!isPost && <PageOpenerSelect frontmatter={parsed.frontmatter} templateVersion={templateVersion} onChange={(next) => commit(next, bodyContent)} />}
           {promotedFields.map((key) => {
             const value = parsed.frontmatter!.fields[key] ?? ''
+            if (isPost && key === 'date') {
+              const d = postDateFieldState(value, templateVersion)
+              return (
+                <label key={key} className="block">
+                  <span className="block text-xs font-heading text-text-secondary mb-1">{key}</span>
+                  <input
+                    type="date"
+                    value={d.inputValue}
+                    max={d.max}
+                    onChange={(e) => setField(key, e.target.value)}
+                    className="w-full text-sm font-body px-3 py-2 rounded border border-border-default focus:border-brand-cyan focus:outline-none"
+                  />
+                  {d.legacyRaw && (
+                    <span className="block text-xs font-body text-text-secondary mt-1">
+                      Current value: {d.legacyRaw}. Pick a date to replace it.
+                    </span>
+                  )}
+                  {d.showFutureHelper && (
+                    <span className="block text-xs font-body text-text-secondary mt-1">
+                      Future dates need site template 2026.09.17 or later.
+                    </span>
+                  )}
+                  {d.scheduledNote && (
+                    <span className="block mt-1 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs font-body text-text-primary">
+                      {d.scheduledNote}
+                    </span>
+                  )}
+                </label>
+              )
+            }
             return (
               <label key={key} className="block">
                 <span className="block text-xs font-heading text-text-secondary mb-1">{key}</span>
