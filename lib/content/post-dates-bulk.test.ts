@@ -27,4 +27,14 @@ describe('setPostDate', () => {
     const doc = '---\ntitle: Hi\n---\ndate: 2020-01-01\n'
     expect(setPostDate(doc, '2026-03-05')).toBe('---\ntitle: Hi\ndate: 2026-03-05\n---\ndate: 2020-01-01\n')
   })
+
+  it('only treats a line that is exactly --- as the closing fence', () => {
+    const doc = '---\ntitle: Hi\n----\nnote: ---text\n---\nBody\n'
+    expect(setPostDate(doc, '2026-03-05')).toBe('---\ntitle: Hi\ndate: 2026-03-05\n----\nnote: ---text\n---\nBody\n')
+  })
+
+  it('handles a closing fence at end of string and CRLF', () => {
+    expect(setPostDate('---\ntitle: Hi\n---', '2026-03-05')).toBe('---\ntitle: Hi\ndate: 2026-03-05\n---')
+    expect(setPostDate('---\r\ntitle: Hi\r\n---\r\nB', '2026-03-05')).toBe('---\r\ntitle: Hi\r\ndate: 2026-03-05\r\n---\r\nB')
+  })
 })

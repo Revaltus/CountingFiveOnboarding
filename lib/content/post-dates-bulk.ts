@@ -9,8 +9,11 @@ export function setPostDate(content: string, date: string): string {
   const nl = content.includes('\r\n') ? '\r\n' : '\n'
   if (!content.startsWith('---' + nl)) return content
   const openEnd = 3 + nl.length
-  const closeIdx = content.indexOf(nl + '---', openEnd - nl.length)
-  if (closeIdx < 0) return content
+  const closeRe = /\r?\n---(?=\r?\n|$)/g
+  closeRe.lastIndex = openEnd - nl.length
+  const closeMatch = closeRe.exec(content)
+  if (!closeMatch) return content
+  const closeIdx = closeMatch.index
   const head = content.slice(0, openEnd)
   const fmRaw = content.slice(openEnd, closeIdx)
   const rest = content.slice(closeIdx)
