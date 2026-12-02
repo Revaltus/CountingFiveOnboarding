@@ -67,6 +67,32 @@ describe('postFromRepoFile', () => {
     expect(post?.date_gmt).toBe('2026-08-20 00:00:00')
   })
 
+  describe('date_local and status', () => {
+    const withDate = (line: string) => POST.replace('date: 2026-08-20', line)
+    const run = (line: string) =>
+      postFromRepoFile('content/posts/the-new-kpis.md', withDate(line), { ...OPTS, today: '2026-12-02' })
+
+    it('marks a future date as future and keeps date_gmt', () => {
+      const post = run('date: 2026-12-10')
+      expect(post?.status).toBe('future')
+      expect(post?.date_local).toBe('2026-12-10')
+      expect(post?.date_gmt).toBe('2026-12-10 00:00:00')
+    })
+    it('publishes today', () => {
+      expect(run('date: 2026-12-02')?.status).toBe('publish')
+    })
+    it('publishes with empty date_local when there is no date', () => {
+      const post = run('date: ""')
+      expect(post?.status).toBe('publish')
+      expect(post?.date_local).toBe('')
+    })
+    it('handles a quoted future date', () => {
+      const post = run('date: "2026-12-10"')
+      expect(post?.status).toBe('future')
+      expect(post?.date_local).toBe('2026-12-10')
+    })
+  })
+
   it('converts body to HTML and strips the SEO section', () => {
     const post = postFromRepoFile('content/posts/the-new-kpis.md', POST, OPTS)
     expect(post?.html).toContain('<h2>Why KPIs</h2>')
