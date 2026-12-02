@@ -24,6 +24,7 @@ import { logAndFormatAiStreamError } from '@/lib/ai/ai-error'
 import { checkChatSpendLimit } from '@/lib/ai/chat-spend-limit'
 import { splitFile, serializeFile } from '@/lib/editor/frontmatter'
 import { validateFrontmatterYaml } from '@/lib/editor/frontmatter-yaml'
+import { validatePostDateEdit } from '@/lib/editor/post-date-guard'
 import { setFaqBlock, type FaqItem } from '@/lib/editor/structured-fields'
 import { splitTrailers, setFaqAccordionBody } from '@/lib/editor/page-body'
 import { setSectionLayoutByHeading } from '@/lib/editor/section-layout'
@@ -145,6 +146,14 @@ export async function POST(
     // message to the model, which can retry with the value properly quoted.
     const yamlError = validateFrontmatterYaml(full)
     if (yamlError) throw new ToolUserError(yamlError)
+    // A post's date: refuse invalid days, and future days on a template that can't hide them.
+    const dateError = validatePostDateEdit({
+      path: path!,
+      nextContent: full,
+      prevContent: workingContent,
+      templateVersion,
+    })
+    if (dateError) throw new ToolUserError(dateError)
     const res = await writeFile(githubRepo, path!, full, DRAFT_BRANCH, message, {
       expectedSha: workingSha,
       ...commitAuthor,
