@@ -12,6 +12,10 @@ describe('todayInSiteTz', () => {
   it('uses the site day when UTC is already tomorrow', () => {
     expect(todayInSiteTz(new Date('2026-12-02T03:00:00Z'))).toBe('2026-12-01')
   })
+  it('uses the plan cases (EST and EDT)', () => {
+    expect(todayInSiteTz(new Date('2026-12-03T03:00:00Z'))).toBe('2026-12-02')
+    expect(todayInSiteTz(new Date('2026-07-01T05:00:00Z'))).toBe('2026-07-01')
+  })
   it('matches the UTC day in the afternoon', () => {
     expect(todayInSiteTz(new Date('2026-12-02T15:00:00Z'))).toBe('2026-12-02')
   })
@@ -41,6 +45,13 @@ describe('spreadDates', () => {
   it('is stable across DST', () => {
     expect(spreadDates('2026-03-07', 2, 1)).toEqual(['2026-03-07', '2026-03-08'])
     expect(spreadDates('2026-03-07', 3, 1)).toEqual(['2026-03-07', '2026-03-08', '2026-03-09'])
+  })
+})
+
+describe('spreadDates validation', () => {
+  it('throws a clear error on an invalid start', () => {
+    expect(() => spreadDates('2026-02-30', 2, 1)).toThrow('spreadDates: invalid start date')
+    expect(() => spreadDates('junk', 2, 1)).toThrow('spreadDates: invalid start date')
   })
 })
 

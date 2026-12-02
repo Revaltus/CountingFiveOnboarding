@@ -33,6 +33,7 @@ export function isScheduled(date: string, today: string = todayInSiteTz()): bool
 
 /** `count` dates starting at `start`, `everyNDays` apart. UTC-noon math, so DST never shifts a day. */
 export function spreadDates(start: string, count: number, everyNDays: number): string[] {
+  if (!isValidPostDate(start)) throw new Error('spreadDates: invalid start date')
   const [y, m, d] = start.split('-').map(Number)
   const out: string[] = []
   for (let i = 0; i < count; i++) {
