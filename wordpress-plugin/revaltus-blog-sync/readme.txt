@@ -3,7 +3,7 @@ Contributors: revaltus
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.6.0
 License: GPLv2 or later
 
 One-way pull of published blog posts from a Revaltus feed into WordPress.
@@ -85,6 +85,13 @@ WordPress (Divi) site PULL those published posts in on a schedule.
   and category term meta `_rv_category_id` / `_rv_adopted`, are left in place.
 
 == Changelog ==
+
+= 1.6.0 =
+* Posts can be backdated or scheduled from Revaltus. A day-only date is
+  published at 6:00 AM site time; a future date is saved as a scheduled post
+  and WordPress publishes it when the time arrives. Moving a post's date
+  across now switches it between scheduled and published.
+* A scheduled post removed from Revaltus is drafted, like a published one.
 
 = 1.5.1 =
 * If a category can't be created in WordPress during a sync, the post keeps
