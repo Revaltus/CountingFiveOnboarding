@@ -1,0 +1,27 @@
+{
+  "_note": "Template 2026.09.17 (feat/post-scheduling, merged to template main 3664756). File set = the CHANGELOG 'Rollout notes (template 2026.09.16 → 2026.09.17)' list. Scheduled posts: future-dated posts are hidden from every surface until a rebuild on or after their date (America/New_York); blank/null/malformed dates stay live. The onboarding app's daily release-scheduled-posts cron triggers the rebuild. theme.css, package.json and package-lock.json untouched.",
+  "templateVersion": "2026.09.17",
+  "notes": "Scheduled posts: a post dated in the future now stays hidden on the site until its date, then appears automatically.",
+  "exclude": [
+    "\\.png$",
+    "^e2e/.*-snapshots/"
+  ],
+  "themeCss": "none",
+  "lockfile": "ignore",
+  "expectFiles": {
+    "overwrite": [
+      "CHANGELOG.md",
+      "docs/authoring-content.md",
+      "src/lib/content/get-post.ts",
+      "src/lib/content/post-frontmatter-schema.test.ts",
+      "src/lib/content/post-frontmatter-schema.ts",
+      "src/lib/theme/template-marker.test.ts"
+    ],
+    "add": [
+      "src/lib/content/get-post.test.ts",
+      "src/lib/content/post-visibility.test.ts",
+      "src/lib/content/post-visibility.ts"
+    ],
+    "delete": []
+  }
+}
