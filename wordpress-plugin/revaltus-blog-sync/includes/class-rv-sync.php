@@ -239,7 +239,8 @@ class RV_Blog_Sync {
 	 * The dates and status to write for a feed post, or null when it has none.
 	 *
 	 * A day-only `date_local` is published at 06:00 site-local time, so the
-	 * day is the same on the blog and in Revaltus (no UTC off-by-one). Older
+	 * day is the same on the blog and in Revaltus (no UTC off-by-one). A date
+	 * that is today is never future: before 06:00 local it uses 00:00:00. Older
 	 * feeds only send `date_gmt`, used as-is. The status comes from comparing
 	 * the resulting GMT time with now, not from the feed's `status`: a future
 	 * time stays 'future' and WordPress publishes it itself when it arrives;
@@ -250,20 +251,32 @@ class RV_Blog_Sync {
 	 */
 	public static function post_dates( $post ) {
 		$local = isset( $post['date_local'] ) ? trim( (string) $post['date_local'] ) : '';
-		if ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $local ) ) {
+		$now   = current_time( 'timestamp', true );
+		if ( 1 === preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $local, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
 			$date     = $local . ' 06:00:00';
 			$date_gmt = get_gmt_from_date( $date );
-		} elseif ( ! empty( $post['date_gmt'] ) ) {
-			$date_gmt = (string) $post['date_gmt'];
-			$date     = get_date_from_gmt( $date_gmt );
-		} else {
+			$future   = $local > current_time( 'Y-m-d' );
+			if ( ! $future && strtotime( $date_gmt . ' UTC' ) > $now ) {
+				// Today (or earlier) but before 06:00 local: keep it live, at
+				// local midnight, rather than pulling it back to Scheduled.
+				$date     = $local . ' 00:00:00';
+				$date_gmt = get_gmt_from_date( $date );
+			}
+			return array(
+				'post_date'     => $date,
+				'post_date_gmt' => $date_gmt,
+				'status'        => $future ? 'future' : 'publish',
+			);
+		}
+		if ( empty( $post['date_gmt'] ) ) {
 			return null;
 		}
-		$ts = strtotime( $date_gmt . ' UTC' );
+		$date_gmt = (string) $post['date_gmt'];
+		$ts       = strtotime( $date_gmt . ' UTC' );
 		return array(
-			'post_date'     => $date,
+			'post_date'     => get_date_from_gmt( $date_gmt ),
 			'post_date_gmt' => $date_gmt,
-			'status'        => ( false !== $ts && $ts > current_time( 'timestamp', true ) ) ? 'future' : 'publish',
+			'status'        => ( false !== $ts && $ts > $now ) ? 'future' : 'publish',
 		);
 	}
 
