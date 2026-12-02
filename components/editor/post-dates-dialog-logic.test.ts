@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
+  blockedPaths,
   blocksFutureDates,
+  parseEvery,
+  pathsToReload,
   everyNDaysFor,
   previewDates,
   scheduledBadgeLabel,
@@ -52,4 +55,15 @@ describe('blocksFutureDates', () => {
     expect(blocksFutureDates(['2026-12-02', '2026-01-01'], TODAY, false)).toBe(false))
   it('allows future dates when supported', () =>
     expect(blocksFutureDates(['2027-01-01'], TODAY, true)).toBe(false))
+})
+
+describe('blockedPaths / pathsToReload / parseEvery', () => {
+  it('blocks selected dirty paths only', () =>
+    expect(blockedPaths(['a', 'b', 'c'], new Set(['b', 'x']))).toEqual(['b']))
+  it('reloads cached, non-dirty updated paths', () =>
+    expect(pathsToReload(['a', 'b', 'c'], new Set(['a', 'b']), new Set(['b']))).toEqual(['a']))
+  it('parseEvery', () => {
+    expect(parseEvery('')).toBeNaN()
+    expect(parseEvery('3')).toBe(3)
+  })
 })

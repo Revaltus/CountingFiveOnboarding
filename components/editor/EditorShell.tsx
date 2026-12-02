@@ -17,6 +17,7 @@ import ThemeStudio, { type StudioTab } from './ThemeStudio'
 import ClientCenterEditor from './ClientCenterEditor'
 import NewPageDialog from './NewPageDialog'
 import PostDatesDialog from './PostDatesDialog'
+import { pathsToReload } from './post-dates-dialog-logic'
 import type { PostDatesGetResponse } from '@/app/api/edit/[id]/post-dates/route'
 import SiteAssistantChat from './SiteAssistantChat'
 import dynamic from 'next/dynamic'
@@ -1431,13 +1432,19 @@ export default function EditorShell({
         <PostDatesDialog
           sessionId={sessionId}
           data={postDates}
+          dirtyPaths={new Set(dirty.keys())}
           onClose={() => setPostDatesOpen(false)}
           onApplied={(paths) => {
             // The open file may have a new date on the draft: reload it so the
             // editor's next save can't write a stale buffer back.
             void (async () => {
               await Promise.all([refreshPostDates(), refreshTree(), refreshStatus()])
-              if (selectedPath && paths.includes(selectedPath)) await reloadFile(selectedPath)
+              const toReload = pathsToReload(
+                paths,
+                new Set(loadedRef.current.keys()),
+                new Set(dirtyRef.current.keys())
+              )
+              await Promise.all(toReload.map((p) => reloadFile(p)))
             })()
           }}
         />

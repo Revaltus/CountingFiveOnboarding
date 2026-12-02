@@ -49,3 +49,22 @@ export function blocksFutureDates(
 ): boolean {
   return !templateSupportsScheduling && dates.some((d) => d > today)
 }
+
+/** Selected paths that have unsaved edits in the editor and so must not be submitted. */
+export function blockedPaths(selected: Iterable<string>, dirty: ReadonlySet<string>): string[] {
+  return [...selected].filter((p) => dirty.has(p))
+}
+
+/** Parse the raw "every N" text; NaN (rejected by everyNDaysFor) when empty or not a number. */
+export function parseEvery(raw: string): number {
+  return raw.trim() === '' ? NaN : Number(raw)
+}
+
+/** Updated paths whose cached copy should be reloaded: cached and not dirty. */
+export function pathsToReload(
+  updated: string[],
+  cached: ReadonlySet<string>,
+  dirty: ReadonlySet<string>
+): string[] {
+  return updated.filter((p) => cached.has(p) && !dirty.has(p))
+}

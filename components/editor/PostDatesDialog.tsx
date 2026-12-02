@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react'
 import type { PostDatesGetResponse, PostDatesRequest, PostDatesPostResponse } from '@/app/api/edit/[id]/post-dates/route'
 import { formatPostDate } from './post-date-field'
 import {
+  blockedPaths,
   blocksFutureDates,
+  parseEvery,
   everyNDaysFor,
   previewDates,
   scheduledBadgeLabel,
@@ -19,35 +21,42 @@ export default function PostDatesDialog({
   sessionId,
   data,
   onClose,
+  dirtyPaths,
   onApplied,
 }: {
   sessionId: string
   data: PostDatesGetResponse
   onClose: () => void
+  // Posts with unsaved edits in the editor: shown, but not selectable.
+  dirtyPaths: ReadonlySet<string>
   onApplied: (updatedPaths: string[]) => void
 }) {
   const { posts, templateSupportsScheduling, today } = data
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [mode, setMode] = useState<DatesMode>('spread')
   const [start, setStart] = useState('')
-  const [every, setEvery] = useState(1)
+  const [every, setEvery] = useState('1')
   const [unit, setUnit] = useState<SpreadUnit>('weeks')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Selected posts in the order listed (date desc, as returned by the server).
-  const chosen = useMemo(() => posts.filter((p) => selected.has(p.path)), [posts, selected])
+  const chosen = useMemo(
+    () => posts.filter((p) => selected.has(p.path) && !dirtyPaths.has(p.path)),
+    [posts, selected, dirtyPaths]
+  )
   const preview = useMemo(
-    () => previewDates({ mode, start, every, unit }, chosen.length),
+    () => previewDates({ mode, start, every: parseEvery(every), unit }, chosen.length),
     [mode, start, every, unit, chosen.length]
   )
   const newDateByPath = new Map(chosen.map((p, i) => [p.path, preview[i]]))
   const futureBlocked = blocksFutureDates(preview, today, templateSupportsScheduling)
-  const stepOk = mode === 'set' || everyNDaysFor(every, unit) !== null
+  const stepOk = mode === 'set' || everyNDaysFor(parseEvery(every), unit) !== null
   const canSubmit =
     !busy && chosen.length > 0 && preview.length === chosen.length && stepOk && !futureBlocked
 
-  const allSelected = posts.length > 0 && selected.size === posts.length
+  const selectable = posts.filter((p) => !dirtyPaths.has(p.path))
+  const allSelected = selectable.length > 0 && chosen.length === selectable.length
   const toggle = (path: string) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -57,6 +66,7 @@ export default function PostDatesDialog({
     })
 
   const submit = async () => {
+    if (blockedPaths(chosen.map((p) => p.path), dirtyPaths).length > 0) return
     setBusy(true)
     setError(null)
     try {
@@ -64,7 +74,7 @@ export default function PostDatesDialog({
         paths: chosen.map((p) => p.path),
         mode,
         start,
-        ...(mode === 'spread' ? { everyNDays: everyNDaysFor(every, unit) ?? 1 } : {}),
+        ...(mode === 'spread' ? { everyNDays: everyNDaysFor(parseEvery(every), unit) ?? 1 } : {}),
       }
       const res = await fetch(`/api/edit/${sessionId}/post-dates`, {
         method: 'POST',
@@ -104,9 +114,9 @@ export default function PostDatesDialog({
             <input
               type="checkbox"
               checked={allSelected}
-              onChange={() => setSelected(allSelected ? new Set() : new Set(posts.map((p) => p.path)))}
+              onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((p) => p.path)))}
             />
-            Select all ({posts.length})
+            Select all ({selectable.length})
             <span className="ml-auto w-28 text-right">New date</span>
           </label>
           {posts.length === 0 && (
@@ -118,8 +128,18 @@ export default function PostDatesDialog({
               return (
                 <li key={p.path} className="border-b border-border-default last:border-b-0">
                   <label className="flex items-center gap-2 px-3 py-2 font-body text-xs text-text-primary">
-                    <input type="checkbox" checked={selected.has(p.path)} onChange={() => toggle(p.path)} />
-                    <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.path) && !dirtyPaths.has(p.path)}
+                      disabled={dirtyPaths.has(p.path)}
+                      onChange={() => toggle(p.path)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {p.title}
+                      {dirtyPaths.has(p.path) && (
+                        <span className="block font-normal text-warning">Unsaved edits — save or discard first</span>
+                      )}
+                    </span>
                     <span className="shrink-0 text-text-muted">
                       {p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? formatPostDate(p.date) : 'No date'}
                     </span>
@@ -150,6 +170,7 @@ export default function PostDatesDialog({
                 type="date"
                 aria-label="Date for all selected posts"
                 value={start}
+                max={templateSupportsScheduling ? undefined : today}
                 onChange={(e) => setStart(e.target.value)}
                 className={inputClass}
               />
@@ -167,6 +188,7 @@ export default function PostDatesDialog({
                   type="date"
                   aria-label="First post date"
                   value={start}
+                max={templateSupportsScheduling ? undefined : today}
                   onChange={(e) => setStart(e.target.value)}
                   className={inputClass}
                 />
@@ -176,8 +198,8 @@ export default function PostDatesDialog({
                   min={1}
                   step={1}
                   aria-label="Spacing"
-                  value={Number.isNaN(every) ? '' : every}
-                  onChange={(e) => setEvery(e.target.value === '' ? NaN : Number(e.target.value))}
+                  value={every}
+                  onChange={(e) => setEvery(e.target.value)}
                   className={`${inputClass} w-16`}
                 />
                 <select
@@ -192,7 +214,7 @@ export default function PostDatesDialog({
               </>
             )}
           </div>
-          {futureBlocked && (
+          {!templateSupportsScheduling && (
             <p className="font-body text-xs text-text-secondary">
               Future dates need site template 2026.09.17 or later.
             </p>
