@@ -9,6 +9,7 @@ import {
   parseEvery,
   everyNDaysFor,
   previewDates,
+  sortForSpread,
   scheduledBadgeLabel,
   type DatesMode,
   type SpreadUnit,
@@ -40,9 +41,9 @@ export default function PostDatesDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Selected posts in the order listed (date desc, as returned by the server).
+  // Selected posts, oldest current date first (spread gives the oldest post the earliest date).
   const chosen = useMemo(
-    () => posts.filter((p) => selected.has(p.path) && !dirtyPaths.has(p.path)),
+    () => sortForSpread(posts.filter((p) => selected.has(p.path) && !dirtyPaths.has(p.path))),
     [posts, selected, dirtyPaths]
   )
   const preview = useMemo(
@@ -105,7 +106,7 @@ export default function PostDatesDialog({
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl border border-border-default bg-surface-card p-6 shadow-elevated">
         <h2 className="font-heading text-lg font-semibold text-brand-navy">Change post dates</h2>
         <p className="mt-1 font-body text-xs text-text-muted">
-          Pick posts, then set one date or spread them out in the order listed. Changes go to the draft;
+          Pick posts, then set one date or spread them out oldest post first. Changes go to the draft;
           publish to make them live.
         </p>
 

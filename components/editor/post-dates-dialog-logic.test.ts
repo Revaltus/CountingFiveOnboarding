@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  sortForSpread,
   blockedPaths,
   blocksFutureDates,
   parseEvery,
@@ -65,5 +66,18 @@ describe('blockedPaths / pathsToReload / parseEvery', () => {
   it('parseEvery', () => {
     expect(parseEvery('')).toBeNaN()
     expect(parseEvery('3')).toBe(3)
+  })
+})
+
+describe('sortForSpread', () => {
+  it('orders oldest date first, then path, with empty dates last', () => {
+    const posts = [
+      { path: 'c', date: '2026-03-01' },
+      { path: 'e', date: '' },
+      { path: 'b', date: '2025-01-01' },
+      { path: 'a', date: '2026-03-01' },
+    ]
+    expect(sortForSpread(posts).map((p) => p.path)).toEqual(['b', 'a', 'c', 'e'])
+    expect(posts[0].path).toBe('c')
   })
 })

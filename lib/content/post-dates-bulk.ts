@@ -1,5 +1,6 @@
 // Pure rewrite of a post's frontmatter `date:` line. Text-level on purpose:
 // every other frontmatter line (and the body) is left byte-for-byte untouched.
+import { isScheduled } from '@/lib/content/post-dates'
 
 const DATE_LINE_RE = /^date\s*:/
 const TITLE_LINE_RE = /^title\s*:/
@@ -34,4 +35,13 @@ export function setPostDate(content: string, date: string): string {
     lines.splice(at, 0, newLine)
   }
   return head + lines.join(nl) + rest
+}
+
+/** Drop changed posts whose date is scheduled: they are not live yet, so an IndexNow ping would hit a 404. */
+export function dropScheduledPosts<T extends { path: string }>(
+  changes: T[],
+  dateByPath: ReadonlyMap<string, string>,
+  today: string
+): T[] {
+  return changes.filter((c) => !isScheduled(dateByPath.get(c.path) ?? '', today))
 }

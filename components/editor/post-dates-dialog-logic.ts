@@ -14,6 +14,18 @@ export function scheduledBadgeLabel(date: string, today: string): string {
   return `Scheduled · ${formatShortDate(date, today)}`
 }
 
+/** Oldest current date first, then path; posts with no date last. Does not mutate the input. */
+export function sortForSpread<T extends { path: string; date: string }>(posts: readonly T[]): T[] {
+  return [...posts].sort((a, b) => {
+    if (a.date !== b.date) {
+      if (!a.date) return 1
+      if (!b.date) return -1
+      return a.date < b.date ? -1 : 1
+    }
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0
+  })
+}
+
 export type DatesMode = 'set' | 'spread'
 export type SpreadUnit = 'days' | 'weeks'
 

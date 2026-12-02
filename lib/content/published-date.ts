@@ -2,7 +2,7 @@
 // article's original date; re-drafts keep the existing post's date.
 import { load } from 'cheerio'
 import type { Frontmatter } from '@/lib/editor/frontmatter'
-import { isValidPostDate, todayInSiteTz } from './post-dates'
+import { isScheduled, isValidPostDate, todayInSiteTz } from './post-dates'
 
 // The YYYY-MM-DD slice of an ISO-ish timestamp, when it is a real day.
 function dayOf(raw: unknown): string | null {
@@ -50,4 +50,10 @@ export function extractPublishedDate(html: string): string | null {
 export function resolveRedraftDate(existing: Frontmatter | null | undefined): string {
   const raw = (existing?.fields.date ?? '').trim().replace(/^(["'])(.*)\1$/, '$2')
   return isValidPostDate(raw) ? raw : todayInSiteTz()
+}
+
+/** An import keeps the source's original day, but never a future one (that would hide the post); none means today. */
+export function resolveImportDate(html: string, today: string = todayInSiteTz()): string {
+  const extracted = extractPublishedDate(html)
+  return extracted && !isScheduled(extracted, today) ? extracted : today
 }

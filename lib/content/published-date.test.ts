@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractPublishedDate, resolveRedraftDate } from './published-date'
+import { extractPublishedDate, resolveImportDate, resolveRedraftDate } from './published-date'
 import { splitFile } from '@/lib/editor/frontmatter'
 import { todayInSiteTz } from './post-dates'
 
@@ -33,5 +33,18 @@ describe('resolveRedraftDate', () => {
     expect(resolveRedraftDate(fm('date: soon'))).toBe(todayInSiteTz())
     expect(resolveRedraftDate(fm('x: 1'))).toBe(todayInSiteTz())
     expect(resolveRedraftDate(null)).toBe(todayInSiteTz())
+  })
+})
+
+describe('resolveImportDate', () => {
+  const today = '2026-12-02'
+  it('clamps a future date to today', () => {
+    expect(resolveImportDate('<time datetime="2027-01-09">x</time>', today)).toBe(today)
+  })
+  it('keeps a past meta date', () => {
+    expect(resolveImportDate('<meta property="article:published_time" content="2023-04-05T10:00:00-05:00">', today)).toBe('2023-04-05')
+  })
+  it('uses today when there is no date', () => {
+    expect(resolveImportDate('<p>Hi</p>', today)).toBe(today)
   })
 })

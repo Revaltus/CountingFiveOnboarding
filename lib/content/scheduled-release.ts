@@ -12,8 +12,9 @@ function shiftDay(day: string, deltaDays: number): string {
 
 // A post is due when its day has arrived (inside the catch-up window, so a
 // missed run is healed) and its lastmod stamp still predates that day, meaning
-// the site was last built before the post became visible. Posts with no
-// lastmod entry are legacy and never re-stamped.
+// the site was last built before the post became visible. A post with no
+// lastmod entry is due too (the window bounds it), so a failed non-fatal
+// stamp at publish time never strands a post.
 export function findDuePosts(
   posts: { path: string; date: string }[],
   lastmod: LastmodFile,
@@ -26,7 +27,10 @@ export function findDuePosts(
     if (!isValidPostDate(p.date)) continue
     if (p.date > today || p.date <= floor) continue
     const entry = lastmod.files[p.path]
-    if (!entry) continue
+    if (!entry) {
+      due.push(p.path)
+      continue
+    }
     const stamp = new Date(entry)
     if (Number.isNaN(stamp.getTime())) continue
     // Compare in site time: a stamp at 21:00 ET the evening before is already

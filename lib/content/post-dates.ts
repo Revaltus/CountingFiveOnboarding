@@ -10,12 +10,14 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Today's calendar day (YYYY-MM-DD) in the site timezone. */
 export function todayInSiteTz(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: SITE_TZ,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now)
+  }).formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 /** Strict YYYY-MM-DD that is also a real calendar day (2026-02-30 is false). */

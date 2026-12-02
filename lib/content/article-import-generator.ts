@@ -16,7 +16,7 @@ import { toSitePath } from './url-path'
 import { extractArticleMarkdown } from './html-to-markdown'
 import { buildPostMarkdown } from './post-markdown'
 import { RESERVED_POST_SLUGS } from './blog-categories'
-import { extractPublishedDate } from './published-date'
+import { resolveImportDate } from './published-date'
 import { todayInSiteTz } from './post-dates'
 import { resolvePostCategories } from './post-category-assign'
 import { updatedNavJson, updatedLlmsTxt, updatedLlmsFullTxt } from './resource-draft-generator'
@@ -370,7 +370,7 @@ export async function importArticleAsIs(
     })
 
     const excerpt = (extracted.extractedMetaFromHtml || firstProse(body)).slice(0, 155)
-    const date = extractPublishedDate(html) ?? todayInSiteTz()
+    const date = resolveImportDate(html)
     const author = activeTeam(schema)[0]?.name ?? null
     const canonicalUrl = `${origin}/resources/${slug}`
 

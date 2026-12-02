@@ -27,13 +27,12 @@ describe('findDuePosts', () => {
     expect(findDuePosts([{ path: P('a'), date: '2026-11-25' }], files, T)).toEqual([])
     expect(findDuePosts([{ path: P('b'), date: '2026-11-26' }], files, T)).toEqual([P('b')])
   })
-  it('skips already released, future, backdated, legacy, out-of-window and invalid dates', () => {
+  it('skips already released, future, backdated, out-of-window and invalid dates', () => {
     const posts = [
       { path: P('rel'), date: T },
       { path: P('fut'), date: '2026-12-03' },
       { path: P('back'), date: '2025-01-01' },
-      { path: P('legacy'), date: T },
-      { path: P('old'), date: '2026-11-20' },
+            { path: P('old'), date: '2026-11-20' },
       { path: P('bad'), date: 'soon' },
     ]
     const files = lm({
@@ -111,5 +110,12 @@ describe('releaseDuePosts', () => {
     expect(JSON.parse(content).files).toEqual({ [P('due')]: now.toISOString(), [P('other')]: '2026-11-21T15:00:00Z' })
     expect(repo.syncMainIntoDraft).toHaveBeenCalledWith('slug')
     expect(repo.writeFile.mock.invocationCallOrder[0]).toBeLessThan(repo.syncMainIntoDraft.mock.invocationCallOrder[0])
+  })
+  it('no lastmod entry: due only inside the window and on/before today', () => {
+    const none = lm({})
+    expect(findDuePosts([{ path: P('a'), date: T }], none, T)).toEqual([P('a')])
+    expect(findDuePosts([{ path: P('b'), date: '2026-11-26' }], none, T)).toEqual([P('b')])
+    expect(findDuePosts([{ path: P('c'), date: '2026-11-25' }], none, T)).toEqual([])
+    expect(findDuePosts([{ path: P('d'), date: '2026-12-03' }], none, T)).toEqual([])
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validateFrontmatterYaml } from '@/lib/editor/frontmatter-yaml'
-import { setPostDate } from './post-dates-bulk'
+import { dropScheduledPosts, setPostDate } from './post-dates-bulk'
 
 const POST = '---\ntitle: Tax tips\ndate: 2026-01-01\ntags: [a, b]\n---\n\nBody\n'
 
@@ -36,5 +36,17 @@ describe('setPostDate', () => {
   it('handles a closing fence at end of string and CRLF', () => {
     expect(setPostDate('---\ntitle: Hi\n---', '2026-03-05')).toBe('---\ntitle: Hi\ndate: 2026-03-05\n---')
     expect(setPostDate('---\r\ntitle: Hi\r\n---\r\nB', '2026-03-05')).toBe('---\r\ntitle: Hi\r\ndate: 2026-03-05\r\n---\r\nB')
+  })
+})
+
+describe('dropScheduledPosts', () => {
+  it('drops future-dated posts, keeps live, undated and page changes', () => {
+    const changes = [{ path: 'content/posts/a.md' }, { path: 'content/posts/b.md' }, { path: 'content/posts/c.md' }, { path: 'content/pages/x.md' }]
+    const dates = new Map([['content/posts/a.md', '2026-12-10'], ['content/posts/b.md', '2026-12-01']])
+    expect(dropScheduledPosts(changes, dates, '2026-12-02').map((c) => c.path)).toEqual([
+      'content/posts/b.md',
+      'content/posts/c.md',
+      'content/pages/x.md',
+    ])
   })
 })
