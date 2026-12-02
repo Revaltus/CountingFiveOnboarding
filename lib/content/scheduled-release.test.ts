@@ -13,6 +13,20 @@ describe('findDuePosts', () => {
   it('catches a missed run inside the window', () => {
     expect(findDuePosts([{ path: P('a'), date: '2026-11-30' }], lm({ [P('a')]: '2026-11-20T15:00:00Z' }), T)).toEqual([P('a')])
   })
+  it('compares the stamp in site time (evening-before build still hid it)', () => {
+    expect(findDuePosts([{ path: P('a'), date: T }], lm({ [P('a')]: '2026-12-02T02:00:00Z' }), T)).toEqual([P('a')])
+  })
+  it('is idempotent against the cron own stamp (05:00 ET same day)', () => {
+    expect(findDuePosts([{ path: P('a'), date: T }], lm({ [P('a')]: '2026-12-02T10:00:00Z' }), T)).toEqual([])
+  })
+  it('treats an unparseable stamp as not due', () => {
+    expect(findDuePosts([{ path: P('a'), date: T }], lm({ [P('a')]: 'garbage' }), T)).toEqual([])
+  })
+  it('window: today-7 excluded, today-6 included', () => {
+    const files = lm({ [P('a')]: '2026-11-01T12:00:00Z', [P('b')]: '2026-11-01T12:00:00Z' })
+    expect(findDuePosts([{ path: P('a'), date: '2026-11-25' }], files, T)).toEqual([])
+    expect(findDuePosts([{ path: P('b'), date: '2026-11-26' }], files, T)).toEqual([P('b')])
+  })
   it('skips already released, future, backdated, legacy, out-of-window and invalid dates', () => {
     const posts = [
       { path: P('rel'), date: T },

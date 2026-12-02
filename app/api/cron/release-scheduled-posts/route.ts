@@ -25,9 +25,10 @@ export async function GET(req: Request) {
     if (error) return internalError('cron/release-scheduled-posts:load-jobs', error, 'Could not load sites')
 
     const sessionIds = (jobs ?? []).map((j) => j.session_id)
-    const { data: sessions } = sessionIds.length
+    const { data: sessions, error: sessErr } = sessionIds.length
       ? await supabase.from('sessions').select('id, live_site_url').in('id', sessionIds)
-      : { data: [] }
+      : { data: [], error: null }
+    if (sessErr) console.warn('[cron/release-scheduled-posts] live_site_url lookup failed:', sessErr.message)
     const liveUrl = new Map((sessions ?? []).map((s) => [s.id, s.live_site_url]))
 
     const seen = new Set<string>()

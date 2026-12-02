@@ -1,5 +1,5 @@
 // Pure rule for the daily scheduled-post release (see scheduled-release-repo.ts).
-import { isValidPostDate } from '@/lib/content/post-dates'
+import { isValidPostDate, todayInSiteTz } from '@/lib/content/post-dates'
 import type { LastmodFile } from '@/lib/content/lastmod-manifest'
 
 export const RELEASE_WINDOW_DAYS = 7
@@ -27,7 +27,11 @@ export function findDuePosts(
     if (p.date > today || p.date <= floor) continue
     const entry = lastmod.files[p.path]
     if (!entry) continue
-    if (entry.slice(0, 10) < p.date) due.push(p.path)
+    const stamp = new Date(entry)
+    if (Number.isNaN(stamp.getTime())) continue
+    // Compare in site time: a stamp at 21:00 ET the evening before is already
+    // the next UTC day, but that build still hid the post.
+    if (todayInSiteTz(stamp) < p.date) due.push(p.path)
   }
   return due
 }
