@@ -14,6 +14,18 @@ export function formatPostDate(day: string): string {
   return `${MONTHS[m - 1]} ${d}, ${y}`
 }
 
+/** Strip double or single quotes from a stored frontmatter scalar. */
+function bareDateScalar(raw: string): string {
+  const t = raw.trim()
+  if (t.length >= 2 && t.startsWith("'") && t.endsWith("'")) return t.slice(1, -1).trim()
+  return unquoteScalar(t).trim()
+}
+
+/** An empty picker removes the key (a blank `date:` parses as null and the template drops the post). */
+export function postDateEdit(picked: string): { action: 'set'; value: string } | { action: 'remove' } {
+  return picked ? { action: 'set', value: picked } : { action: 'remove' }
+}
+
 export interface PostDateFieldState {
   /** Bare YYYY-MM-DD for the date input, or '' when the stored value isn't a valid day. */
   inputValue: string
@@ -30,7 +42,7 @@ export function postDateFieldState(
   templateVersion: string | null,
   today: string = todayInSiteTz(),
 ): PostDateFieldState {
-  const bare = unquoteScalar(rawValue).trim()
+  const bare = bareDateScalar(rawValue)
   const valid = isValidPostDate(bare)
   const supports = templateSupportsScheduling(templateVersion)
   return {

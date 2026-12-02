@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPostDate, postDateFieldState } from './post-date-field'
+import { formatPostDate, postDateEdit, postDateFieldState } from './post-date-field'
 
 const TODAY = '2026-12-02'
 
@@ -36,5 +36,15 @@ describe('postDateFieldState', () => {
     expect(s.inputValue).toBe('')
     expect(s.legacyRaw).toBeNull()
     expect(s.scheduledNote).toBeNull()
+  })
+})
+
+describe('single quotes and clearing', () => {
+  it('strips single quotes for the picker', () => {
+    expect(postDateFieldState("'2026-03-05'", '2026.09.17', TODAY).inputValue).toBe('2026-03-05')
+  })
+  it('empty pick removes the key, a date sets it', () => {
+    expect(postDateEdit('')).toEqual({ action: 'remove' })
+    expect(postDateEdit('2026-03-05')).toEqual({ action: 'set', value: '2026-03-05' })
   })
 })

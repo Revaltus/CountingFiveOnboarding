@@ -28,7 +28,7 @@ import {
 import ImageReplaceControl from './ImageReplaceControl'
 import HeaderImagePicker from './HeaderImagePicker'
 import PostImagesPanel from './PostImagesPanel'
-import { postDateFieldState } from './post-date-field'
+import { postDateEdit, postDateFieldState } from './post-date-field'
 import PostCategoryPicker, { withPostCategories } from './PostCategoryPicker'
 import { readCategoryIdsFromFrontmatter } from '@/lib/content/post-categories'
 import IconPickerControl from './IconPickerControl'
@@ -277,7 +277,11 @@ export default function PageEditor({
                     type="date"
                     value={d.inputValue}
                     max={d.max}
-                    onChange={(e) => setField(key, e.target.value)}
+                    onChange={(e) => {
+                      const edit = postDateEdit(e.target.value)
+                      if (edit.action === 'remove') removeField(key)
+                      else setField(key, edit.value)
+                    }}
                     className="w-full text-sm font-body px-3 py-2 rounded border border-border-default focus:border-brand-cyan focus:outline-none"
                   />
                   {d.legacyRaw && (
