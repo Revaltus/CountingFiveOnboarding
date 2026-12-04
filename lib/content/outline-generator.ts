@@ -24,6 +24,7 @@ const OUTLINE_MIN_VIABLE_MS = 90_000
 import { OUTLINE_FALLBACK_NOTE, buildExclusionConflictNote, buildOutlineFailureNote, buildOutlineRefusalNote, isRefusedOutline } from './outline-fallback'
 import { matchingExclusion, operatorExclusions } from './exclusion-match'
 import type { SessionSchema } from '@/types/session-schema'
+import { bioPageMarkdown } from './team-pages'
 import type { PaletteData } from '@/types/palette'
 import type { AuditResult } from '@/types/audit-result'
 import { asJson } from '@/lib/supabase/json-typed'
@@ -252,7 +253,9 @@ export async function generateOutlineForPage(
     .eq('id', outlineId)
     .maybeSingle()
   if (mode?.generation_mode === 'verbatim') {
-    const markdown = mode.source_snapshot_path ? await readSnapshot(supabase, sessionId, mode.source_snapshot_path) : null
+    const markdown =
+      bioPageMarkdown(schema, pageUrl) ??
+      (mode.source_snapshot_path ? await readSnapshot(supabase, sessionId, mode.source_snapshot_path) : null)
     const outline = verbatimOutline(pageTitle, markdown)
     await supabase
       .from('page_outlines')

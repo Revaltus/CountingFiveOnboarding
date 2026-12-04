@@ -4,6 +4,9 @@ import {
   applyTeamGallery,
   applyTeamPagesToSitemap,
   bioMemberForPage,
+  bioMarkdownFor,
+  bioMembers,
+  bioSourceFor,
   buildTeamGallerySection,
   isAboutPage,
   resolveAboutUrl,
@@ -252,5 +255,38 @@ describe('QA protection', () => {
     const texts = protectedTextsFor(body, false, [])
     expect(texts).toHaveLength(1)
     expect(texts[0]).toContain('### A')
+  })
+})
+
+describe('bio text without a captured page', () => {
+  const rep = m({ name: 'Rep Locked', slug: 'rep-locked', bio: 'Exact words the rep kept.', bioVerbatim: true, bioSnapshot: snap('r'), siteOrder: 0 })
+  const roster = m({ name: 'Roster Bio', slug: 'roster-bio', bio: 'Bio typed into the MBP.', siteOrder: 1 })
+  const captured = m({ name: 'Captured', slug: 'captured', bio: 'AI text', bioSnapshot: snap('c'), siteOrder: 2 })
+  const none = m({ name: 'No Bio', slug: 'no-bio', siteOrder: 3 })
+  const s2: SessionSchema = { team: [rep, roster, captured, none] }
+
+  it('orders the source: rep-locked > captured > roster > none', () => {
+    expect([rep, roster, captured, none].map(bioSourceFor)).toEqual(['operator', 'roster', 'snapshot', null])
+    expect(bioMarkdownFor(rep)).toBe('Exact words the rep kept.')
+    expect(bioMarkdownFor(captured)).toBeNull()
+  })
+
+  it('gives every member with bio text a page and a linked card', () => {
+    expect(bioMembers(s2).map((x) => x.name)).toEqual(['Rep Locked', 'Roster Bio', 'Captured'])
+    const section = buildTeamGallerySection(s2, ['/about', '/about/rep-locked', '/about/roster-bio', '/about/captured'])!
+    expect(section).toContain('link: /about/roster-bio')
+    expect(section).toContain('link: /about/rep-locked')
+    expect(section).not.toContain('link: /about/no-bio')
+  })
+
+  it('makes a roster-bio page verbatim with no snapshot path', () => {
+    expect(pipelineTreatmentFor(s2, '/about/roster-bio')).toEqual({ generation_mode: 'verbatim', source_snapshot_path: null, merge_source_urls: [] })
+    expect(pipelineTreatmentFor(s2, '/about/rep-locked').source_snapshot_path).toBeNull()
+    expect(pipelineTreatmentFor(s2, '/about/captured').source_snapshot_path).toBe('snapshots/s/c.md')
+  })
+
+  it('keeps a rep-locked member in the gallery after a capture even if not on the team page', () => {
+    const s3: SessionSchema = { team: [m({ name: 'On Page', siteOrder: 0 }), m({ name: 'Kept By Rep', bio: 'x', bioVerbatim: true })] }
+    expect(buildTeamGallerySection(s3, ['/about'])).toContain('### Kept By Rep')
   })
 })

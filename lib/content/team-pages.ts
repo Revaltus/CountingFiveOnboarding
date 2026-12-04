@@ -63,10 +63,11 @@ const richness = (m: TeamMember): number =>
 export function galleryMembers(schema: Pick<SessionSchema, 'team'>): TeamMember[] {
   const active = activeTeam(schema)
   // Once the old team page has been captured, the gallery is exactly the people
-  // on it (they carry `siteOrder`) plus anyone a rep added by hand. Without a
+  // on it (they carry `siteOrder`) plus anyone a rep added by hand or whose bio
+  // a rep locked word for word. Without a
   // capture (page not found), every active member is shown.
   const captured = active.some((m) => m.siteOrder !== undefined)
-  const shown = captured ? active.filter((m) => m.siteOrder !== undefined || m.addedByOperator) : active
+  const shown = captured ? active.filter((m) => m.siteOrder !== undefined || m.addedByOperator || m.bioVerbatim) : active
   const best = new Map<string, { m: TeamMember; i: number }>()
   shown.forEach((m, i) => {
     const key = normalizePersonName(m.name) || m.name
@@ -77,8 +78,25 @@ export function galleryMembers(schema: Pick<SessionSchema, 'team'>): TeamMember[
 }
 
 /** Active members who get a bio page. */
+export type BioSource = 'operator' | 'snapshot' | 'roster'
+
+/** Where a member's bio page text comes from: a rep's word-for-word bio wins,
+ * then the bio captured from the old site, then any bio text on file. */
+export function bioSourceFor(m: TeamMember): BioSource | null {
+  const text = typeof m.bio === 'string' && m.bio.trim().length > 0
+  if (m.bioVerbatim && text) return 'operator'
+  if (m.bioSnapshot?.path) return 'snapshot'
+  return text ? 'roster' : null
+}
+
+/** The bio page body when it comes from the member's `bio` text (not a snapshot). */
+export function bioMarkdownFor(m: TeamMember): string | null {
+  const source = bioSourceFor(m)
+  return source === 'operator' || source === 'roster' ? m.bio.trim() : null
+}
+
 export function bioMembers(schema: Pick<SessionSchema, 'team'>): TeamMember[] {
-  return galleryMembers(schema).filter((m) => !!m.bioSnapshot?.path && !!m.slug)
+  return galleryMembers(schema).filter((m) => !!m.slug && bioSourceFor(m) !== null)
 }
 
 const parentOf = (url: string): string => {
@@ -93,6 +111,12 @@ export function bioMemberForPage(schema: Pick<SessionSchema, 'team'>, pageUrl: s
   if (!resolveAboutUrl([parentOf(pageUrl)])) return null
   const seg = lastSeg(pageUrl)
   return bioMembers(schema).find((m) => m.slug === seg || `${m.slug}-bio` === seg) ?? null
+}
+
+/** A bio page's body when it comes from the member's bio text, else null. */
+export function bioPageMarkdown(schema: Pick<SessionSchema, 'team'>, pageUrl: string): string | null {
+  const m = bioMemberForPage(schema, pageUrl)
+  return m ? bioMarkdownFor(m) : null
 }
 
 /** Bio-page URLs present in a sitemap (for nav: side-nav only). */
@@ -185,7 +209,7 @@ export function buildTeamGallerySection(
       SHORT_CREDENTIAL_RE.test(c),
     )
     const lines = [`### ${[base, ...creds].join(', ')}`]
-    const bioUrl = aboutUrl && m.bioSnapshot?.path && m.slug ? `${aboutUrl === '/' ? '' : aboutUrl}/${m.slug}` : null
+    const bioUrl = aboutUrl && m.slug && bioSourceFor(m) ? `${aboutUrl === '/' ? '' : aboutUrl}/${m.slug}` : null
     const link = bioUrl && (present.has(norm(bioUrl)) || present.has(norm(`${bioUrl}-bio`)))
       ? (present.has(norm(bioUrl)) ? bioUrl : `${bioUrl}-bio`)
       : null

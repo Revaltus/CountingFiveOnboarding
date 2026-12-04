@@ -1,7 +1,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import { isResolved, needsSnapshot, normPath } from '@/lib/onboarding/directives'
 import { slugify } from './sitemap-utils'
-import { bioMemberForPage } from './team-pages'
+import { bioMemberForPage, bioSourceFor } from './team-pages'
 
 export interface PagePipelineTreatment {
   generation_mode: 'generate' | 'verbatim'
@@ -26,9 +26,15 @@ export function pipelineTreatmentFor(schema: SessionSchema, pageUrl: string): Pa
     .filter((d) => d.kind === 'merge_page' && d.targetUrl && d.sourceUrl && normPath(d.targetUrl) === key)
     .map((d) => d.sourceUrl as string)
   // A team member's bio page reproduces their captured bio word for word.
+  // Its body is the captured snapshot, or (rep-locked / roster bio) the member's
+  // bio text, which the generators read via bioMarkdownFor — no snapshot path.
   const bio = source ? null : bioMemberForPage(schema, pageUrl)
-  if (bio?.bioSnapshot) {
-    return { generation_mode: 'verbatim', source_snapshot_path: bio.bioSnapshot.path, merge_source_urls: [...new Set(merges)] }
+  if (bio) {
+    return {
+      generation_mode: 'verbatim',
+      source_snapshot_path: bioSourceFor(bio) === 'snapshot' ? bio.bioSnapshot!.path : null,
+      merge_source_urls: [...new Set(merges)],
+    }
   }
   return {
     generation_mode: source?.verbatim ? 'verbatim' : 'generate',

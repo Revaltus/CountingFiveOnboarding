@@ -53,7 +53,7 @@ import type { Json } from '@/types/database'
 import { asJson } from '@/lib/supabase/json-typed'
 import { stripGeneratorNotesFromBody } from './strip-generator-notes'
 import { appendMissingSourceLinks, generateVerbatimPage } from './verbatim-page-generator'
-import { applyTeamGallery, buildTeamGallerySection, isAboutPage } from './team-pages'
+import { applyTeamGallery, bioPageMarkdown, buildTeamGallerySection, isAboutPage } from './team-pages'
 import { enforceVerbatimBios } from './verbatim-bios'
 import { CARD_ICON_NAMES } from './card-icons'
 import {
@@ -1518,6 +1518,7 @@ export async function generateSinglePage(
           pageUrl: outline.page_url,
           pageTitle: outline.page_title,
           snapshotPath: outline.source_snapshot_path,
+          sourceMarkdown: bioPageMarkdown(schema, outline.page_url),
           websiteUrl: ctx.websiteUrl,
           schema,
           sitemapUrls: ctx.sitemapUrls,

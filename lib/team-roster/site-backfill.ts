@@ -15,7 +15,7 @@ import { buildPageMarkdown, injectTeamPhotos } from '@/lib/content/deliverable-b
 import { toPageMarkdownInput } from '@/lib/content/new-page-generator'
 import { generateVerbatimPage } from '@/lib/content/verbatim-page-generator'
 import { generateInitialsAvatar } from '@/lib/content/initials-avatar-generator'
-import { applyTeamGallery, bioMembers, buildTeamGallerySection, galleryMembers, resolveAboutUrl, withTeamBioNav } from '@/lib/content/team-pages'
+import { applyTeamGallery, bioMarkdownFor, bioMembers, buildTeamGallerySection, galleryMembers, resolveAboutUrl, withTeamBioNav } from '@/lib/content/team-pages'
 import { captureTeamDirectory, discoverDirectory } from './capture'
 
 const NAV_PATH = 'content/nav.json'
@@ -160,6 +160,7 @@ export async function backfillTeamPages(args: {
       pageUrl: b.url,
       pageTitle: b.member.name,
       snapshotPath: b.member.bioSnapshot?.path ?? null,
+      sourceMarkdown: bioMarkdownFor(b.member),
       websiteUrl: session.website_url,
       schema,
       sitemapUrls,
