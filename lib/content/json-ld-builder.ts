@@ -3,6 +3,7 @@ import type { Database } from '@/types/database'
 import { parentChain, slugify } from './sitemap-utils'
 import { activeNiches } from './active-niches'
 import { activeTeam } from './active-team'
+import { bioMemberForPage } from './team-pages'
 import { arr, objArr } from './schema-coerce'
 
 type GeneratedPage = Database['public']['Tables']['generated_pages']['Row']
@@ -268,7 +269,8 @@ function buildPageTypeNode(
 function buildPerson(
   member: TeamMember,
   firmName: string,
-  origin: string
+  origin: string,
+  bioPath?: string
 ): Record<string, unknown> {
   const node: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -276,6 +278,7 @@ function buildPerson(
     name: member.name,
     worksFor: { '@type': 'Organization', name: firmName, url: origin },
   }
+  if (bioPath) node.url = `${origin}${bioPath}`
   if (nonEmpty(member.title)) node.jobTitle = member.title
   if (nonEmpty(member.bio)) node.description = member.bio
 
@@ -297,7 +300,7 @@ function buildPerson(
   return node
 }
 
-const TEAM_PAGE_URL = /^\/(about|team|our-team|meet-the-team|people|our-people|staff)(\/|$)/i
+const TEAM_PAGE_URL = /^\/(about|about-us|who-we-are|our-firm|team|our-team|meet-the-team|meet-our-team|people|our-people|staff)(\/|$)/i
 const TEAM_SCHEMA_TYPE = /^(about|aboutpage|team|people)/i
 
 function isTeamPage(page: GeneratedPage): boolean {
@@ -306,12 +309,25 @@ function isTeamPage(page: GeneratedPage): boolean {
   return type.length > 0 && TEAM_SCHEMA_TYPE.test(type)
 }
 
-function buildPeople(schema: SessionSchema, websiteUrl: string): Record<string, unknown>[] {
+// On a member's own bio page only that member is described; elsewhere the whole
+// team, each linked to their bio page when the site has one.
+function buildPeople(
+  schema: SessionSchema,
+  websiteUrl: string,
+  pageUrl: string,
+  sitemapUrls: string[]
+): Record<string, unknown>[] {
   const firmName = schema.business?.name ?? 'Firm'
   const origin = originOf(websiteUrl)
+  const bioPathOf = new Map<string, string>()
+  for (const url of sitemapUrls) {
+    const m = bioMemberForPage(schema, url)
+    if (m) bioPathOf.set(m.name, url)
+  }
+  const own = bioMemberForPage(schema, pageUrl)
   return activeTeam(schema)
-    .filter(m => nonEmpty(m?.name))
-    .map(m => buildPerson(m, firmName, origin))
+    .filter(m => nonEmpty(m?.name) && (!own || m.name === own.name))
+    .map(m => buildPerson(m, firmName, origin, bioPathOf.get(m.name)))
 }
 
 function asScript(obj: Record<string, unknown>): string {
@@ -345,7 +361,7 @@ export function buildJsonLdForPage(inputs: {
   // Team Person nodes (E-E-A-T) live only on the about/team page, so they're not
   // duplicated across the whole site.
   if (isTeamPage(inputs.page)) {
-    for (const person of buildPeople(inputs.schema, inputs.websiteUrl)) {
+    for (const person of buildPeople(inputs.schema, inputs.websiteUrl, inputs.page.page_url, inputs.sitemap.map(p => p.url))) {
       blocks.push(asScript(person))
     }
   }

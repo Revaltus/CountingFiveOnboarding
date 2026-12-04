@@ -411,7 +411,7 @@ export default function AuditReview({
       </Section>
 
       <Section title="Team" subtitle="Confirm who’s on the new site. Remove anyone who’s left; add anyone missing.">
-        <TeamReviewList members={team} initial={initialDraft?.team ?? undefined} onChange={setTeamPayload} />
+        <TeamReviewList sessionId={sessionId} members={team} initial={initialDraft?.team ?? undefined} onChange={setTeamPayload} />
       </Section>
 
       <Section

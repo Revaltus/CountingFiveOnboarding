@@ -1,0 +1,39 @@
+{
+  "_note": "Template 2026.09.18 (feat/team-gallery, merged to template main 2d5bda9). File set = the CHANGELOG 'Rollout notes (template 2026.09.17 → 2026.09.18)' list. Team gallery: team-grid `gallery` variant + `link:` member lines; nav.json `sideNavOnly` children (side nav only, never header/footer dropdowns). theme.css, package.json and package-lock.json untouched.",
+  "templateVersion": "2026.09.18",
+  "notes": "Team gallery: the About page can show every staff member, with photos linking to their bio pages; bio pages sit under About in the side menu.",
+  "exclude": [
+    "\\.png$",
+    "^e2e/.*-snapshots/"
+  ],
+  "themeCss": "none",
+  "lockfile": "ignore",
+  "expectFiles": {
+    "overwrite": [
+      "CHANGELOG.md",
+      "docs/authoring-content.md",
+      "docs/blocks.md",
+      "docs/design/blocks.json",
+      "src/components/blocks/TeamGrid.tsx",
+      "src/components/footer/Footer.tsx",
+      "src/components/nav/MobileNav.tsx",
+      "src/components/nav/NavBar.tsx",
+      "src/lib/assembly/block-catalog.test.ts",
+      "src/lib/assembly/block-catalog.ts",
+      "src/lib/assembly/extract-block-props.test.ts",
+      "src/lib/assembly/extract-block-props.ts",
+      "src/lib/assembly/md-utils.test.ts",
+      "src/lib/assembly/md-utils.ts",
+      "src/lib/nav/nav-tree.test.ts",
+      "src/lib/nav/nav-tree.ts",
+      "src/lib/nav/types.ts",
+      "src/lib/theme/block-layouts.test.ts",
+      "src/lib/theme/template-marker.test.ts",
+      "src/styles/block-layouts.css"
+    ],
+    "add": [
+      "src/components/blocks/team-grid.test.ts"
+    ],
+    "delete": []
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { OVERRIDE_BLOCKS } from '@/lib/editor/theme-edit'
-import { BLOCK_IDS, blockVariantValuesAt } from '@/lib/content/block-catalog'
+import { BLOCK_IDS, TEAM_GALLERY_SINCE, blockVariantValuesAt } from '@/lib/content/block-catalog'
 import { CHROME_COMPONENTS } from '../css-targets'
 import { CHROME_CATALOG, STYLING_HOOKS_SINCE, blockCatalog, blockCatalogHint, chromeCatalog, vocabularyEpoch } from './block-catalog'
 
@@ -20,7 +20,8 @@ describe('block catalog', () => {
     expect(blockCatalogHint(LATEST)).toContain('[data-component="topbar"]')
     expect(blockCatalogHint(LATEST)).toContain('[data-block="resource-browser"]')
     expect(vocabularyEpoch('2026.09.10')).not.toBe(vocabularyEpoch(LATEST))
-    expect(vocabularyEpoch('2026.10.1')).toBe(LATEST)
+    // The newest contract change (the team-grid gallery variant) sets the latest epoch.
+    expect(vocabularyEpoch('2026.10.1')).toBe(TEAM_GALLERY_SINCE)
   })
   it('covers exactly the chrome components', () => {
     expect(CHROME_CATALOG.map((c) => c.id).sort()).toEqual([...CHROME_COMPONENTS].sort())

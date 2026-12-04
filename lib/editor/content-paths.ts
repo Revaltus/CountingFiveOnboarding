@@ -75,7 +75,7 @@ export function stripNavUrl(nav: NavJson, url: string): { nav: NavJson; changed:
         changed = true
         continue
       }
-      const next: NavItem = { label: item.label, url: item.url }
+      const next: NavItem = { label: item.label, url: item.url, ...(item.sideNavOnly ? { sideNavOnly: true } : {}) }
       if (item.children) next.children = filterItems(item.children)
       result.push(next)
     }

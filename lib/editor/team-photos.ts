@@ -37,6 +37,7 @@ const HEADING_RE = /^### (.+)$/
 // the value loosely so an empty `photo:` line is still recognized (and thus
 // replaceable/removable), matching injectTeamPhotos' `photo:[^\n]*`.
 const PHOTO_LINE_RE = /^photo:\s*(.*)$/
+const LINK_LINE_RE = /^link:\s*/i
 const TEAM_GRID_RE = /^<!-- block: team-grid\b/
 
 // Split on block-annotation boundaries, preserving each delimiter at the start
@@ -69,10 +70,12 @@ function parseMembers(lines: string[]): ParsedMember[] {
     const name = lines[h].match(HEADING_RE)![1].trim()
     let photo: string | null = null
     let photoLine: number | null = null
-    if (h + 1 < endLine) {
-      const m = lines[h + 1].match(PHOTO_LINE_RE)
+    // `photo:` sits right under the heading, or right after a `link:` line.
+    const at = h + 1 < endLine && LINK_LINE_RE.test(lines[h + 1]) ? h + 2 : h + 1
+    if (at < endLine) {
+      const m = lines[at].match(PHOTO_LINE_RE)
       if (m) {
-        photoLine = h + 1
+        photoLine = at
         const value = m[1].trim()
         photo = value.length > 0 ? value : null
       }

@@ -69,6 +69,9 @@ import { deriveImageStyleSuffix } from '@/lib/content/visual-style-derivation'
 import { resolveStockPhotos, buildCreditsMarkdown, type ResolvedStockPhoto } from '@/lib/content/stock-photo-resolver'
 import { collectPageImageRefs, computeImageCoverage } from '@/lib/content/image-coverage'
 import { activeTeam } from '@/lib/content/active-team'
+import { bioMemberForPage, bioPageUrls, withTeamBioNav } from '@/lib/content/team-pages'
+
+const AVATAR_FALLBACK_COLOR = '#4A5568'
 import { themeDeployEntries } from '@/lib/content/theme-deploy-entries'
 import { TEMPLATE_MARKER_PATH } from '@/lib/design/capabilities'
 import type { BrandJson } from '@/types/brand-json'
@@ -431,9 +434,15 @@ export async function assembleContentPackage(
   const brandJson = buildBrandJson(schema, palette)
   const designJson = buildDesignJson(designTokens)
   // Header CTA on by default (an operator-set nav.cta wins) — see nav-cta.ts.
+  // Team bio pages: side-nav-only children of About (header dropdown stays short).
+  const sitemapUrls = (sitemap as Array<{ url?: string }>).map((e) => e.url).filter((u): u is string => !!u)
+  const bioNav = [...bioPageUrls(schema, sitemapUrls)].map((url) => ({
+    url,
+    label: bioMemberForPage(schema, url)?.name ?? url,
+  }))
   const navJson = withDefaultNavCta(
     normalizeNavUrls(
-      buildNavJson(sitemap as Parameters<typeof buildNavJson>[0], job.nav_config, { firmName }),
+      withTeamBioNav(buildNavJson(sitemap as Parameters<typeof buildNavJson>[0], job.nav_config, { firmName }), bioNav),
       siteHost(session.website_url)
     ),
     sitemap
@@ -544,14 +553,17 @@ export async function assembleContentPackage(
       if (memberName) photoMap[memberName] = entry.fileName
     }
   }
-  if (palette && designJson?.typography?.headingFont) {
+  // Every member without a photo gets an initials avatar, so no gallery card is
+  // ever a bare box. A neutral slate + system font stand in until a palette /
+  // heading font exists.
+  {
     for (const member of teamMembers) {
       const name = member?.name?.trim()
       if (!name || photoMap[name]) continue
       const avatar = generateInitialsAvatar({
         memberName: name,
-        primaryColor: palette.primary.hex,
-        headingFont: designJson.typography.headingFont,
+        primaryColor: palette?.primary?.hex ?? AVATAR_FALLBACK_COLOR,
+        headingFont: designJson?.typography?.headingFont || 'sans-serif',
       })
       assetEntries.push({
         path: `public/content-assets/${avatar.filename}`,

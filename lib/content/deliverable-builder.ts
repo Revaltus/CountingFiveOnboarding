@@ -279,6 +279,10 @@ export function injectTeamPhotos(markdown: string, photoMap: Record<string, stri
   const lookup = new Map<string, string>()
   for (const [k, v] of Object.entries(photoMap)) {
     lookup.set(k.toLowerCase().trim(), v)
+    // Stored names may carry credentials ("Ann Lee, CPA"); headings match on the
+    // part before the first comma.
+    const bare = k.split(',')[0].toLowerCase().trim()
+    if (!lookup.has(bare)) lookup.set(bare, v)
   }
 
   const processed = parts.map(part => {

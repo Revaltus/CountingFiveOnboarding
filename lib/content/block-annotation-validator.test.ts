@@ -151,12 +151,16 @@ describe('catalog from the template contract', () => {
     expect(blockCatalogHint({ templateVersion: null })).toBe(base)
     expect(base).toContain('service-cards (2-col|3-col)')
     expect(base).not.toMatch(/\blist\b|featured|-centered/)
-    // 2026.09.9 adds them; the unversioned hint is the full contract.
+    // 2026.09.9 adds them.
     const next = blockCatalogHint({ templateVersion: '2026.09.9' })
     expect(next).toContain('service-cards (2-col|3-col|list)')
     expect(next).toContain('testimonials (carousel|grid|featured)')
     expect(next).toContain('cta-banner (color-bg|image-bg|color-bg-centered|image-bg-centered)')
-    expect(blockCatalogHint()).toBe(next)
+    expect(next).toContain('team-grid (2-col|3-col|4-col|list)')
+    // 2026.09.18 adds the team gallery; the unversioned hint is the full contract.
+    const gallery = blockCatalogHint({ templateVersion: '2026.09.18' })
+    expect(gallery).toContain('team-grid (2-col|3-col|4-col|list|gallery)')
+    expect(blockCatalogHint()).toBe(gallery)
   })
 
   it('parses ink sections (theme: after query:) instead of skipping them', () => {

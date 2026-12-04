@@ -8,6 +8,7 @@
 // Grammar (matches the template's md-utils.ts parseTeamMembers):
 //   ### Name, Credentials         (heading)
 //   photo: file.jpg               (optional, immediately under the heading)
+//   link: /about/jane-doe          (optional; either order with photo:)
 //   Managing Partner              (optional short job-title line)
 //   Bio paragraph(s)…
 
@@ -15,6 +16,8 @@ import type { TeamGridModel, TeamMemberModel } from './types'
 
 const HEADING_RE = /^### (.+)$/
 const PHOTO_RE = /^photo:\s*(.*)$/
+const LINK_RE = /^link:\s*(.*)$/i
+const GALLERY_RE = /^<!-- block: team-grid\b[^>]*\|\s*variant:\s*gallery\b/
 const H2_RE = /^##\s+(.+?)\s*$/
 
 type MemberSpan = {
@@ -24,6 +27,7 @@ type MemberSpan = {
   name: string
   photo: string | null
   photoLine: number | null
+  link: string | null
   titleLine: number | null
   title: string | null
   bioStart: number
@@ -36,6 +40,7 @@ function isBlank(line: string): boolean {
 }
 
 function scanMembers(lines: string[]): MemberSpan[] {
+  const gallery = lines.some((l) => GALLERY_RE.test(l))
   const headings: number[] = []
   for (let i = 0; i < lines.length; i++) {
     if (HEADING_RE.test(lines[i])) headings.push(i)
@@ -44,16 +49,24 @@ function scanMembers(lines: string[]): MemberSpan[] {
     const end = idx + 1 < headings.length ? headings[idx + 1] : lines.length
     const name = lines[start].match(HEADING_RE)![1].trim()
 
+    // `photo:` and `link:` metadata lines, in either order, right under the heading.
     let cursor = start + 1
     let photo: string | null = null
     let photoLine: number | null = null
-    if (cursor < end) {
-      const pm = lines[cursor].match(PHOTO_RE)
+    let link: string | null = null
+    for (; cursor < end; cursor++) {
+      const pm: RegExpMatchArray | null = photoLine === null ? lines[cursor].match(PHOTO_RE) : null
       if (pm) {
         photoLine = cursor
         photo = pm[1].trim() || null
-        cursor++
+        continue
       }
+      const lm: RegExpMatchArray | null = link === null ? lines[cursor].match(LINK_RE) : null
+      if (lm) {
+        link = lm[1].trim() || null
+        continue
+      }
+      break
     }
 
     // Content lines after the (optional) photo line, ignoring blanks.
@@ -63,7 +76,8 @@ function scanMembers(lines: string[]): MemberSpan[] {
     let titleLine: number | null = null
     let title: string | null = null
     let bioIdx = content
-    if (content.length >= 2) {
+    // A gallery card has no bio, so its lone line is the title (template ≥ 2026.09.18).
+    if (content.length >= 2 || (gallery && content.length === 1)) {
       const first = lines[content[0]].trim()
       if (first.length < 60 && !/[.!?]$/.test(first)) {
         titleLine = content[0]
@@ -75,7 +89,7 @@ function scanMembers(lines: string[]): MemberSpan[] {
     const bioEnd = bioIdx.length > 0 ? bioIdx[bioIdx.length - 1] + 1 : cursor
     const bio = lines.slice(bioStart, bioEnd).join('\n').trim()
 
-    return { index: idx, startLine: start, endLine: end, name, photo, photoLine, titleLine, title, bioStart, bioEnd, bio }
+    return { index: idx, startLine: start, endLine: end, name, photo, photoLine, link, titleLine, title, bioStart, bioEnd, bio }
   })
 }
 
@@ -87,6 +101,7 @@ export function parseTeamGridBlock(block: string): TeamGridModel {
     name: m.name,
     title: m.title,
     photo: m.photo,
+    link: m.link,
     bio: m.bio,
   }))
   return { heading, members }

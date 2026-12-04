@@ -19,6 +19,7 @@ function validateNavItem(item: unknown, path: string): NavItem {
     throw new InvalidNavJsonError(`${path}.url must be a non-empty string`)
   }
   const result: NavItem = { label: obj.label, url: obj.url }
+  if (obj.sideNavOnly === true) result.sideNavOnly = true
   if (obj.children !== undefined) {
     if (!Array.isArray(obj.children)) {
       throw new InvalidNavJsonError(`${path}.children must be an array`)

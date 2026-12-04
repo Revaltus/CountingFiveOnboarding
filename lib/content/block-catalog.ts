@@ -23,6 +23,8 @@ export const BASELINE_SINCE = '2026.09.1'
 
 /** First release with layout variants + layout presets. */
 export const LAYOUTS_SINCE = '2026.09.9'
+// team-grid `gallery` variant + `link:` member lines.
+export const TEAM_GALLERY_SINCE = '2026.09.18'
 
 export type BlockPlacement = 'inline' | 'frontmatter' | 'auto'
 export type BlockVariantSpec = { value: string; since: string; layout?: true }
@@ -68,7 +70,14 @@ export const BLOCK_CATALOG = {
   'feature-grid': { label: 'Feature grid', placement: 'inline', insertable: true, default: '3-col', variants: [...v('3-col', '4-col'), ...layout(LAYOUTS_SINCE, 'list')], themes: ['ink'] },
   'service-cards': { label: 'Services', placement: 'inline', insertable: true, default: '3-col', variants: [...v('2-col', '3-col'), ...layout(LAYOUTS_SINCE, 'list')], themes: ['ink'] },
   'content-cards': { label: 'Content cards', placement: 'inline', insertable: true, default: '3-col', variants: [...v('3-col', '2-col'), ...layout(LAYOUTS_SINCE, 'list')], themes: [] },
-  'team-grid': { label: 'Team', placement: 'inline', insertable: true, default: '3-col', variants: [...v('2-col', '3-col', '4-col'), ...layout(LAYOUTS_SINCE, 'list')], themes: [] },
+  'team-grid': {
+    label: 'Team',
+    placement: 'inline',
+    insertable: true,
+    default: '3-col',
+    variants: [...v('2-col', '3-col', '4-col'), ...layout(LAYOUTS_SINCE, 'list'), ...layout(TEAM_GALLERY_SINCE, 'gallery')],
+    themes: [],
+  },
   'industry-cards': { label: 'Industries', placement: 'inline', insertable: true, default: '3-col', variants: v('3-col', '4-col'), themes: ['ink'] },
 
   // Social proof

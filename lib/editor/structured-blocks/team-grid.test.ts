@@ -65,3 +65,38 @@ describe('addTeamMember', () => {
     expect(parseTeamGridBlock(next).members).toHaveLength(3)
   })
 })
+
+describe('gallery cards with link lines', () => {
+  const gallery = [
+    '<!-- block: team-grid | variant: gallery -->',
+    '## Meet our team',
+    '',
+    '### Angela Parker, CPA',
+    'photo: angela.jpg',
+    'link: /about/angela-parker',
+    'Partner',
+    '',
+    '### Halle Brammer',
+    'Admin',
+  ].join('\n')
+
+  it('reads link and photo in either order, and a lone gallery line as the title', () => {
+    const swapped = gallery.replace('photo: angela.jpg\nlink: /about/angela-parker', 'link: /about/angela-parker\nphoto: angela.jpg')
+    for (const block of [gallery, swapped]) {
+      const { members } = parseTeamGridBlock(block)
+      expect(members[0]).toMatchObject({ photo: 'angela.jpg', link: '/about/angela-parker', title: 'Partner', bio: '' })
+      expect(members[1]).toMatchObject({ link: null, title: 'Admin', bio: '' })
+    }
+  })
+
+  it('keeps the link line when the title is edited', () => {
+    const out = setTeamMemberField(gallery, 0, 'title', 'Managing Partner')
+    expect(out).toContain('link: /about/angela-parker\nManaging Partner')
+    expect(parseTeamGridBlock(out).members[0].link).toBe('/about/angela-parker')
+  })
+
+  it('still reads a lone line as the bio outside the gallery variant', () => {
+    const { members } = parseTeamGridBlock('<!-- block: team-grid -->\n## Team\n\n### Ann\nShort bio line')
+    expect(members[0]).toMatchObject({ title: null, bio: 'Short bio line' })
+  })
+})
