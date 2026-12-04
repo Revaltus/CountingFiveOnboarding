@@ -82,6 +82,7 @@ export function analyzeNav(nav: NavJson, opts: NavResolveOptions = {}): NavAnaly
       resolved.push({
         label: item.label,
         url: path ?? item.url,
+        ...(item.sideNavOnly ? { sideNavOnly: true } : {}),
         ...(resolvedKids && resolvedKids.length ? { children: resolvedKids } : {}),
       })
 

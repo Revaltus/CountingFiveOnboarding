@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { siteHost, internalizeHref } from '@/lib/content/deliverable-builder'
+import { parseTeamGridBlock } from '@/lib/editor/structured-blocks/team-grid'
 import { inlineMarkdown, markdownToHtml } from './markdown'
 import {
   parseDiviSections,
@@ -16,6 +17,7 @@ import {
   ctaBlock,
   accordionBlock,
   pricingTablesBlock,
+  teamGridBlock,
   type DiviSection,
   type QA,
 } from './blocks'
@@ -174,12 +176,34 @@ function renderSection(
       return accordionBlock(section.heading, qa, layout === 'split')
     }
 
+    case 'team-grid': {
+      const members = parseTeamGridBlock(section.content).members
+      if (!members.length) return basicContentBlock(headingHtml(section), { band })
+      const gallery = section.variant === 'gallery'
+      return teamGridBlock(
+        section.heading,
+        members.map((m) => {
+          // A gallery card has no bio: its lone line is the title.
+          const loneTitle = gallery && !m.title && m.bio && !m.bio.includes('\n') ? m.bio : null
+          const photo = m.photo ? (/^https?:\/\//i.test(m.photo) ? m.photo : opts.assetUrl?.(m.photo) ?? null) : null
+          return {
+            name: m.name,
+            title: m.title ?? loneTitle,
+            bio: gallery ? '' : m.bio,
+            photoUrl: photo,
+            link: m.link,
+          }
+        }),
+        band,
+      )
+    }
+
     case 'intro-text':
       return basicContentBlock(headingHtml(section), { band, align: section.variant === 'left-aligned' ? 'left' : 'center' })
 
     default:
       // content-prose, content-table, checklist-section, process-steps,
-      // stats-bar, logo-bar, testimonials, team-grid, form, and anything new
+      // stats-bar, logo-bar, testimonials, form, and anything new
       // render as clean styled prose so no content is ever dropped.
       return basicContentBlock(headingHtml(section), { band })
   }

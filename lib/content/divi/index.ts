@@ -112,7 +112,7 @@ function uploadedImageRefs(pages: DiviPageInput[], known: ReadonlySet<string> | 
 }
 
 // Distinct live-site images the pages actually show (uploads inside blocks that
-// export as prose — team photos, logo bars — are not placed).
+// export as prose — logo bars — are not placed).
 function placedUploads(pages: WxrPage[], origin: string | null): number {
   if (!origin) return 0
   const prefix = `${origin}/content-assets/`

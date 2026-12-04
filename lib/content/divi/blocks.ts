@@ -209,6 +209,29 @@ const COL_TYPES: Record<number, string> = { 1: '4_4', 2: '1_2', 3: '1_3', 4: '1_
 // `band: 'ink'` renders the section on the template's dark band (theme: ink):
 // the primary surface, or the deep ink surface when design.json darkSections is
 // on — the `band` role resolves that per client. Cards stay light.
+export type TeamCard = { name: string; title: string | null; bio: string; photoUrl: string | null; link: string | null }
+
+const quoteAttr = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;')
+
+// Team section: one card per person (photo, name, title, bio). A member with a
+// bio page links photo + name to it, like the template's gallery cards.
+export function teamGridBlock(heading: string, members: TeamCard[], band: 'light' | 'ink' = 'light'): string {
+  const cards = members.map((m) => {
+    const href = m.link ? safeUrl(m.link) : null
+    const src = m.photoUrl ? safeUrl(m.photoUrl) : null
+    const name = inlineMarkdown(m.name)
+    const photo = src
+      ? `<img src="${quoteAttr(src)}" alt="${quoteAttr(`Photo of ${m.name}`)}" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:${radius('image')};" />`
+      : ''
+    const top = `${photo}<h3 style="margin-top:12px;">${name}</h3>`
+    const linked = href ? `<a href="${quoteAttr(href)}" style="text-decoration:none;color:inherit;">${top}</a>` : top
+    const title = m.title ? `<p><strong>${inlineMarkdown(m.title)}</strong></p>` : ''
+    return `<div class="c5-team-card">${linked}${title}${m.bio ? markdownToHtml(m.bio) : ''}</div>`
+  })
+  const grid = `<div class="c5-team-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px;">${cards.join('')}</div>`
+  return basicContentBlock(escapeShortcodeBrackets(`<h2>${inlineMarkdown(heading)}</h2>\n${grid}`), { band })
+}
+
 export function cardGridBlock(heading: string, cards: Card[], cols: number, band: 'light' | 'ink' = 'light'): string {
   const perRow = Math.min(Math.max(cols, 1), 4)
   const rows: string[] = []

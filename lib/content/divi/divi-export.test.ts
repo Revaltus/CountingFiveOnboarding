@@ -613,3 +613,55 @@ describe('shortcode bracket escaping', () => {
     expect(divi).toContain('<a href="/contact">real link</a>')
   })
 })
+
+describe('team gallery + bio pages (template 2026.09.18)', () => {
+  const content = [
+    '<!-- block: team-grid | variant: gallery -->',
+    '## Meet our team',
+    '',
+    '### Angela Parker, CPA',
+    'photo: angela.jpg',
+    'link: /who-we-are/angela-parker',
+    'Partner',
+    '',
+    '### Halle Brammer',
+    'Admin',
+  ].join('\n')
+  const divi = buildPageDivi({ ...PAGE, content_markdown: content }, new Map(), 'https://firm.com', null, {
+    assetUrl: (ref) => `https://firm.com/content-assets/${ref}`,
+  })
+
+  it('renders every member as a card, linking only those with a bio page', () => {
+    expect(divi).toContain('<a href="/who-we-are/angela-parker"')
+    expect(divi).toContain('<h3 style="margin-top:12px;">Angela Parker, CPA</h3>')
+    expect(divi).toContain('<h3 style="margin-top:12px;">Halle Brammer</h3>')
+    expect(divi.match(/<a href=/g)).toHaveLength(1)
+  })
+
+  it('shows gallery titles and photos, never the link: line as text', () => {
+    expect(divi).toContain('<p><strong>Partner</strong></p>')
+    expect(divi).toContain('<p><strong>Admin</strong></p>')
+    expect(divi).toContain('src="https://firm.com/content-assets/angela.jpg"')
+    expect(divi).not.toContain('link:')
+  })
+
+  it('keeps side-nav-only bio pages out of the WordPress menu but nested under About', () => {
+    const nav: NavJson = {
+      primary: [{ label: 'Who We Are', url: '/who-we-are', children: [{ label: 'Angela Parker', url: '/who-we-are/angela-parker', sideNavOnly: true }] }],
+    }
+    const { parentByChildPath, resolvedNav } = analyzeNav(nav)
+    expect(parentByChildPath.get('/who-we-are/angela-parker')).toBe('/who-we-are')
+    const wxr = buildWxr({
+      siteTitle: 'Firm',
+      siteUrl: 'https://firm.com',
+      pages: [
+        { title: 'Who We Are', path: '/who-we-are', slug: 'who-we-are', postId: 100, parentId: 0, content: '' },
+        { title: 'Angela Parker', path: '/who-we-are/angela-parker', slug: 'angela-parker', postId: 101, parentId: 100, content: '' },
+      ],
+      nav: resolvedNav,
+      dateGmt: '2026-12-04 12:00:00',
+    })
+    expect(wxr.match(/nav_menu_item/g)).toHaveLength(1)
+    expect(wxr).toContain('<wp:post_parent>100</wp:post_parent>')
+  })
+})

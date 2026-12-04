@@ -41,13 +41,14 @@ export function inlineMarkdown(text: string): string {
   return escapeShortcodeBrackets(out)
 }
 
-// Strip machine-only annotation lines (icon:/photo:/query:/alt:) that live in
+// Strip machine-only annotation lines (icon:/photo:/link:/query:/alt:) that live in
 // the source markdown but must never render as visible copy.
 function isNoiseLine(line: string): boolean {
   const t = line.trim()
   return (
     /^icon:\s*/i.test(t) ||
     /^photo:\s*/i.test(t) ||
+    /^link:\s*\S+$/i.test(t) ||
     /^query:\s*/i.test(t) ||
     /^alt:\s*/i.test(t) ||
     t.startsWith('<!-- block:')

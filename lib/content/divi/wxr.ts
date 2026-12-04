@@ -109,6 +109,9 @@ function flattenNav(
   const out: MenuLink[] = []
   let nextId = startId
   for (const item of items) {
+    // Side-nav-only pages (team bios) stay child PAGES of their parent but never
+    // become menu items — the WP menu has no side nav, only dropdowns.
+    if (item.sideNavOnly) continue
     const path = toPagePath(item.url)
     const objectId = pageIdByPath.get(path) ?? 0
     const id = nextId++
