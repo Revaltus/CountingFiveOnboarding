@@ -272,6 +272,9 @@ export type SessionSchema = {
     bioSnapshot?: DirectiveSnapshot
     slug?: string
     siteOrder?: number
+    // Added by hand in Audit Review: shown in the About gallery even though
+    // they aren't on the old site's team page.
+    addedByOperator?: true
   }>
   services?: Array<{
     name: string

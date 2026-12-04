@@ -48,6 +48,15 @@ describe('mergeDirectoryIntoTeam', () => {
     expect(next[1].photoUrl).toBeUndefined()
   })
 
+  it('clears the page position of people no longer on the team page', () => {
+    const { team: next } = mergeDirectoryIntoTeam(
+      [member({ name: 'Left Firm', siteOrder: 3 }), member({ name: 'Ann Lee', siteOrder: 0 })],
+      [card({ name: 'Ann Lee', order: 0 })],
+    )
+    expect(next[0].siteOrder).toBeUndefined()
+    expect(next[1].siteOrder).toBe(0)
+  })
+
   it('keeps an earlier bio snapshot when a re-capture of the same bio page fails', () => {
     const team = [member({ name: 'Ann Lee', bioUrl: 'b', bioSnapshot: snap(1) })]
     const { team: next } = mergeDirectoryIntoTeam(team, [card({ name: 'Ann Lee', bioUrl: 'b', snapshot: null })])
@@ -76,6 +85,13 @@ describe('assignTeamSlugs', () => {
       member({ name: 'Old Dup', slug: 'john-smith' }),
     ])
     expect(out.map((m) => m.slug)).toEqual(['john-smith', 'john-smith-2', 'mary-jones', 'old-dup'])
+  })
+})
+
+describe('bio page slugs', () => {
+  it("uses the old bio page's address as the slug", () => {
+    const out = assignTeamSlugs([member({ name: 'Stephen P. Pryor, CPA', bioUrl: 'https://pryorcpa.com/who-we-are/stephen-pryor' })])
+    expect(out[0].slug).toBe('stephen-pryor')
   })
 })
 

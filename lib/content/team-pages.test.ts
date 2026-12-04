@@ -169,7 +169,7 @@ describe('buildTeamGallerySection', () => {
 
   it('shows one card per person when the roster stores name variants', () => {
     const dupes: SessionSchema = {
-      team: [m({ name: 'Stephen P. Pryor, CPA', title: 'Owner' }), m({ name: 'Stephen Pryor', photoUrl: 'p', siteOrder: 0 }), m({ name: 'Nancy Pryor' })],
+      team: [m({ name: 'Stephen P. Pryor, CPA', title: 'Owner', addedByOperator: true }), m({ name: 'Stephen Pryor', photoUrl: 'p', siteOrder: 0 }), m({ name: 'Nancy Pryor', siteOrder: 1 })],
     }
     const section = buildTeamGallerySection(dupes, urls)!
     expect(section.match(/^### /gm)).toHaveLength(2)
@@ -179,6 +179,22 @@ describe('buildTeamGallerySection', () => {
   it('merges credentials from the name and certifications without repeating them', () => {
     const s2 = buildTeamGallerySection({ team: [m({ name: 'Ann Lee, CPA', certifications: ['CPA', 'CFP'] }), m({ name: 'Bo Chen' })] }, urls)!
     expect(s2).toContain('### Ann Lee, CPA, CFP\n')
+  })
+
+  it('after a capture, shows only people on the team page plus hand-added ones', () => {
+    const mixed: SessionSchema = {
+      team: [
+        m({ name: 'On Page', siteOrder: 0 }),
+        m({ name: 'Former Person', title: 'Tax Accountant (former)' }),
+        m({ name: 'Hand Added', addedByOperator: true }),
+      ],
+    }
+    const section = buildTeamGallerySection(mixed, urls)!
+    expect(section).toContain('### On Page')
+    expect(section).toContain('### Hand Added')
+    expect(section).not.toContain('Former Person')
+    // No capture yet: everyone active.
+    expect(buildTeamGallerySection({ team: [m({ name: 'A' }), m({ name: 'B' })] }, urls)).toContain('### B')
   })
 
   it('returns null for a one-person team', () => {

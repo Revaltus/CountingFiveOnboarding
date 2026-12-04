@@ -61,8 +61,14 @@ const richness = (m: TeamMember): number =>
 /** Active members, one per person (name variants like "Stephen P. Pryor, CPA"
  * and "Stephen Pryor" collapse), old-site order first, stable for the rest. */
 export function galleryMembers(schema: Pick<SessionSchema, 'team'>): TeamMember[] {
+  const active = activeTeam(schema)
+  // Once the old team page has been captured, the gallery is exactly the people
+  // on it (they carry `siteOrder`) plus anyone a rep added by hand. Without a
+  // capture (page not found), every active member is shown.
+  const captured = active.some((m) => m.siteOrder !== undefined)
+  const shown = captured ? active.filter((m) => m.siteOrder !== undefined || m.addedByOperator) : active
   const best = new Map<string, { m: TeamMember; i: number }>()
-  activeTeam(schema).forEach((m, i) => {
+  shown.forEach((m, i) => {
     const key = normalizePersonName(m.name) || m.name
     const prev = best.get(key)
     if (!prev || richness(m) > richness(prev.m)) best.set(key, { m, i: prev ? Math.min(prev.i, i) : i })

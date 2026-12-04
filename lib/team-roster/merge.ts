@@ -23,6 +23,8 @@ export function mergeDirectoryIntoTeam(
     if (key && !byKey.has(key)) byKey.set(key, m)
   }
   let added = 0
+  // Whoever isn't on the team page this time is no longer listed there.
+  if (cards.length) for (const m of next) delete m.siteOrder
   for (const card of cards) {
     const key = normalizePersonName(card.name)
     if (!key) continue
@@ -48,6 +50,15 @@ export function mergeDirectoryIntoTeam(
 
 /** Gives every named member a unique bio-page slug, keeping slugs already
  * assigned (so a published bio URL never moves on a re-capture). Pure. */
+function lastSegment(url: string): string {
+  try {
+    const seg = new URL(url).pathname.replace(/\/+$/, '').split('/').pop() ?? ''
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(seg) ? seg : ''
+  } catch {
+    return ''
+  }
+}
+
 export function assignTeamSlugs(team: TeamMember[]): TeamMember[] {
   const taken = new Set<string>()
   const out = team.map((m) => ({ ...m }))
@@ -57,7 +68,10 @@ export function assignTeamSlugs(team: TeamMember[]): TeamMember[] {
   }
   for (const m of out) {
     if (m.slug || typeof m.name !== 'string' || !m.name.trim()) continue
-    const base = slugify(m.name.split(',')[0]) || 'team-member'
+    // Keep the old bio page's address when there is one, so the new page sits
+    // where the old one did (and matches a page already carried over).
+    const oldSeg = m.bioUrl ? lastSegment(m.bioUrl) : ''
+    const base = oldSeg || slugify(m.name.split(',')[0]) || 'team-member'
     let slug = base
     for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`
     taken.add(slug)

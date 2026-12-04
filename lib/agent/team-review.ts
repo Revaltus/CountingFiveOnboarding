@@ -58,6 +58,7 @@ export function applyTeamReview(
       bio: '',
       specializations: [],
       teamDecision: 'keep',
+      addedByOperator: true,
     }
     team.push(member)
     present.add(norm(name))
