@@ -246,6 +246,8 @@ export interface VerbatimPageInput {
   pageUrl: string
   pageTitle: string
   snapshotPath: string | null
+  // Page body given directly (a team member's bio text); used instead of the snapshot.
+  sourceMarkdown?: string | null
   websiteUrl: string
   schema: SessionSchema
   sitemapUrls: string[]
@@ -259,7 +261,11 @@ export interface VerbatimPageInput {
 // body's wording is never sent to a writer model. Throws when the snapshot is
 // unreadable so the page surfaces as an error instead of shipping empty.
 export async function generateVerbatimPage(input: VerbatimPageInput): Promise<GeneratedResult> {
-  const raw = input.snapshotPath ? await readSnapshot(input.supabase, input.sessionId, input.snapshotPath) : null
+  const raw = input.sourceMarkdown?.trim()
+    ? input.sourceMarkdown
+    : input.snapshotPath
+      ? await readSnapshot(input.supabase, input.sessionId, input.snapshotPath)
+      : null
   if (!raw?.trim()) throw new Error(VERBATIM_MISSING_SNAPSHOT)
 
   const origin = input.websiteUrl.replace(/\/+$/, '').replace(/^(?!https?:\/\/)/, 'https://')
