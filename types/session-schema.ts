@@ -142,6 +142,17 @@ export type SessionSchema = {
       /** ISO timestamp of the scan. */
       at: string
     }
+    // Last full-roster capture of the client's team listing page(s)
+    // (lib/team-roster/capture.ts). Drives the Audit Review "Re-scan" summary.
+    teamDirectory?: {
+      listingUrls: string[]
+      found: number
+      added: number
+      withBio: number
+      withPhoto: number
+      warnings: string[]
+      at: string
+    }
     // Audit intelligence that has no typed schema home. Seeded by the
     // audit→session draft so the chat can confirm it and the MBP can render it,
     // instead of discarding it. Everything optional — sub-sections appear only
@@ -251,6 +262,16 @@ export type SessionSchema = {
     // exact text captured from the client's current site, and generators must
     // reproduce it unchanged (lib/content/brand-voice.ts, output-validators.ts).
     bioVerbatim?: true
+    // Captured from the client's current team listing page (lib/team-roster).
+    // `photoUrl` / `bioUrl` are old-site absolute URLs; `bioSnapshot` is the
+    // word-for-word copy of the member's bio (their bio page, or inline listing
+    // text) that becomes their child page under About. `slug` is that page's
+    // last URL segment, unique across the team. `siteOrder` = order on the old page.
+    photoUrl?: string
+    bioUrl?: string
+    bioSnapshot?: DirectiveSnapshot
+    slug?: string
+    siteOrder?: number
   }>
   services?: Array<{
     name: string
@@ -450,6 +471,8 @@ export type SessionSchema = {
     // Old-site address of an existing page that moved under its parent hub;
     // the redirect builder 301s it here (lib/content/sitemap-hierarchy.ts).
     movedFrom?: string
+    // A team member's bio page (their `slug`), added by applyTeamPagesToSitemap.
+    teamMember?: string
   }>
   current_sitemap?: Array<{
     url: string

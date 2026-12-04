@@ -589,7 +589,7 @@ function buildSummary(members: TeamMemberSocial[], dropped: number, nicheCount: 
     `${members.length} team member${members.length === 1 ? '' : 's'} assessed; ${withProfiles} with a findable social footprint.`,
   ]
   if (nicheCount > 0) parts.push(`${nicheCount} untapped niche opportunit${nicheCount === 1 ? 'y' : 'ies'} surfaced from team credentials.`)
-  if (dropped > 0) parts.push(`${dropped} more found but not assessed (roster cap ${MAX_MEMBERS}).`)
+  if (dropped > 0) parts.push(`${dropped} more on the roster but not enriched (social-check cap ${MAX_MEMBERS}; the full roster is still captured).`)
   return parts.join(' ')
 }
 

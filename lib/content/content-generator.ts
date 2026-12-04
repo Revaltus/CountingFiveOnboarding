@@ -53,6 +53,7 @@ import type { Json } from '@/types/database'
 import { asJson } from '@/lib/supabase/json-typed'
 import { stripGeneratorNotesFromBody } from './strip-generator-notes'
 import { appendMissingSourceLinks, generateVerbatimPage } from './verbatim-page-generator'
+import { applyTeamGallery, buildTeamGallerySection, isAboutPage } from './team-pages'
 import { enforceVerbatimBios } from './verbatim-bios'
 import { CARD_ICON_NAMES } from './card-icons'
 import {
@@ -965,6 +966,13 @@ export async function generateAndFinalizePage(input: FinalizePageInput): Promise
   // Client-supplied verbatim bios replace whatever the writer produced. Last, so
   // no later pass (dash humanizing included) can alter the client's wording.
   result.content = enforceVerbatimBios(result.content, input.schema)
+
+  // The About page always carries the full staff gallery, built from the roster
+  // (never the writer's own team section), linking members who have a bio page.
+  if (isAboutPage(input.pageUrl, input.sitemapUrls)) {
+    const gallery = buildTeamGallerySection(input.schema, input.sitemapUrls, input.templateVersion)
+    if (gallery) result.content = applyTeamGallery(result.content, gallery)
+  }
 
   // A "keep all links" page: carry over any source link the writer dropped.
   // Here (not in a caller) so every writer path — first draft, regenerate, the

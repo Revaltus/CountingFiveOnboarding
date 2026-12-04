@@ -9,12 +9,16 @@ type Supabase = ReturnType<typeof createServerClient>
 //   - a verbatim page: the whole body (nothing generated here is ours to fix)
 //   - otherwise: section bodies whose heading matches an active team member's
 //     name — these are word-for-word bios the operator asked to preserve.
+//   - the About page's staff gallery (built from the roster, not written by us)
 export function protectedTextsFor(body: string, verbatim: boolean, teamNames: string[]): string[] {
   if (verbatim) return [body]
   const names = teamNames.map(n => n.toLowerCase()).filter(Boolean)
-  if (!names.length) return []
   return parseBlockAnnotations(body)
-    .filter(s => names.some(n => s.headingText.toLowerCase().includes(n)))
+    .filter(
+      s =>
+        (s.blockId === 'team-grid' && s.variant === 'gallery') ||
+        names.some(n => s.headingText.toLowerCase().includes(n)),
+    )
     .map(s => s.sectionContent.trim())
     .filter(Boolean)
 }

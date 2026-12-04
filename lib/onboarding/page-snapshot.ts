@@ -46,6 +46,16 @@ export async function captureSnapshot(
   const html = await fetchLiveHtml(absoluteUrl)
   if (!html) return null
   const { markdown } = extractArticleMarkdown(html, { baseUrl: absoluteUrl })
+  return storeSnapshotMarkdown(supabase, sessionId, markdown)
+}
+
+// Stores already-captured markdown (e.g. a bio shown inline on a team listing)
+// as a snapshot. Null when blank or the upload fails.
+export async function storeSnapshotMarkdown(
+  supabase: SupabaseClient<Database>,
+  sessionId: string,
+  markdown: string,
+): Promise<CapturedSnapshot | null> {
   if (!markdown.trim()) return null
 
   const path = `${snapshotPrefix(sessionId)}${crypto.randomUUID()}.md`

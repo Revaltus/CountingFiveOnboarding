@@ -41,6 +41,8 @@ export type TeamMemberModel = {
   /** Optional short job-title line under the heading. */
   title: string | null
   photo: string | null
+  /** Bio-page link (`link:` line, template ≥ 2026.09.18); preserved on edit. */
+  link: string | null
   bio: string
 }
 

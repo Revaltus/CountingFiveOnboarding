@@ -9,6 +9,7 @@ import {
   slugify,
   toEditItems,
   toNavItems,
+  toNavJson,
   toPathname,
   validReparentTargets,
   type EditNavItem,
@@ -333,5 +334,12 @@ describe('collectExpandablePaths', () => {
       { label: 'About', url: '/about', slug: 'about' },
     ]
     expect(collectExpandablePaths(flat)).toEqual([])
+  })
+})
+
+describe('sideNavOnly through the nav editor', () => {
+  it('survives toEditItems → toNavJson', () => {
+    const items = [{ label: 'About', url: '/about', children: [{ label: 'Ann', url: '/about/ann', sideNavOnly: true }] }]
+    expect(toNavJson(toEditItems(items)).primary[0].children?.[0]).toEqual({ label: 'Ann', url: '/about/ann', sideNavOnly: true })
   })
 })

@@ -7,6 +7,7 @@ import { normalizeDomain } from '@/lib/audit'
 import { promoteAuditGroupByDomain } from '@/lib/audit/audit-group'
 import { withStaffMode } from '@/lib/session/seed-mode'
 import { autoPullTeamHeadshots } from '@/lib/team-photos/auto-pull'
+import { captureTeamDirectory } from '@/lib/team-roster/capture'
 import type { GapItem } from '@/types/gap-item'
 import type { SessionSchema } from '@/types/session-schema'
 
@@ -137,11 +138,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Pull the client's team headshots off their current site in the background so
   // the new site has real faces from the start. Non-fatal and self-contained
   // (never throws); the rep can still discover/pull manually in the session UI.
-  after(() =>
-    autoPullTeamHeadshots(session.id, run.url).catch((err) =>
-      console.error('[audits] start-session team headshot auto-pull failed:', err),
-    ),
-  )
+  // The full roster capture runs first: it adds everyone on the team listing,
+  // snapshots their bios and pulls each card's own photo, so the fuzzy headshot
+  // matcher after it only fills gaps.
+  const knownUrls = (seededSchema.current_sitemap ?? []).map((r) => r?.url).filter((u): u is string => !!u)
+  after(async () => {
+    try {
+      await captureTeamDirectory(supabase, session.id, run.url, { knownUrls })
+      await autoPullTeamHeadshots(session.id, run.url)
+    } catch (err) {
+      console.error('[audits] start-session team capture failed:', err)
+    }
+  })
 
   return NextResponse.json({ sessionId: session.id })
 }

@@ -36,6 +36,7 @@ function lenientParse(text: string): NavJson | null {
     const item: NavItem = {
       label: typeof o.label === 'string' ? o.label : '',
       url: typeof o.url === 'string' ? o.url : '',
+      ...(o.sideNavOnly === true ? { sideNavOnly: true } : {}),
     }
     if (Array.isArray(o.children)) {
       const children = o.children.map(coerceItem).filter((c): c is NavItem => c !== null)

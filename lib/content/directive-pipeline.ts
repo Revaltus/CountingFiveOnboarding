@@ -1,6 +1,7 @@
 import type { SessionSchema } from '@/types/session-schema'
 import { isResolved, needsSnapshot, normPath } from '@/lib/onboarding/directives'
 import { slugify } from './sitemap-utils'
+import { bioMemberForPage } from './team-pages'
 
 export interface PagePipelineTreatment {
   generation_mode: 'generate' | 'verbatim'
@@ -24,6 +25,11 @@ export function pipelineTreatmentFor(schema: SessionSchema, pageUrl: string): Pa
   const merges = directives
     .filter((d) => d.kind === 'merge_page' && d.targetUrl && d.sourceUrl && normPath(d.targetUrl) === key)
     .map((d) => d.sourceUrl as string)
+  // A team member's bio page reproduces their captured bio word for word.
+  const bio = source ? null : bioMemberForPage(schema, pageUrl)
+  if (bio?.bioSnapshot) {
+    return { generation_mode: 'verbatim', source_snapshot_path: bio.bioSnapshot.path, merge_source_urls: [...new Set(merges)] }
+  }
   return {
     generation_mode: source?.verbatim ? 'verbatim' : 'generate',
     source_snapshot_path: source?.snapshot?.path ?? null,
@@ -41,6 +47,8 @@ export interface PageDirectiveBadge {
 export function directiveBadgesFor(schema: SessionSchema, pageUrl: string): PageDirectiveBadge[] {
   const key = normPath(pageUrl)
   const badges: PageDirectiveBadge[] = []
+  const bio = bioMemberForPage(schema, pageUrl)
+  if (bio) badges.push({ kind: 'verbatim', label: 'Bio · verbatim', sourceText: bio.bioUrl ?? 'Bio shown on the old team page' })
   for (const d of (Array.isArray(schema.operator_directives) ? schema.operator_directives : []).filter(isResolved)) {
     if (d.kind === 'bring_page' && d.sourceUrl && normPath(d.sourceUrl) === key) {
       badges.push(

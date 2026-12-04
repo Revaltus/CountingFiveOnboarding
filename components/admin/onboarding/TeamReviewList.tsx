@@ -1,18 +1,23 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 
 export type TeamSuggestion = { decision: 'keep' | 'remove'; rationale: string; confidence?: 'high' | 'medium' | 'low' }
-export type ReviewTeamMember = { name: string; title?: string; suggestion?: TeamSuggestion }
+export type ReviewTeamMember = { name: string; title?: string; hasBio?: true; hasPhoto?: true; suggestion?: TeamSuggestion }
 export type TeamReviewPayload = { keep: string[]; remove: string[]; add: { name: string; title?: string }[] }
 
 // Team keep/remove + add. No page-vs-block dimension — a member is either on the
 // new site or not. Self-contained; reports the current decision up via onChange so
 // AuditReview can fold it into the consolidated submit.
+type RescanSummary = { found: number; added: number; withBio: number; withPhoto: number; warnings: string[] }
+
 export default function TeamReviewList({
+  sessionId,
   members,
   initial,
   onChange,
 }: {
+  sessionId: string
   members: ReviewTeamMember[]
   // A restored (autosaved) decision set; overrides the suggestions.
   initial?: TeamReviewPayload
@@ -27,6 +32,30 @@ export default function TeamReviewList({
   const [added, setAdded] = useState<{ name: string; title?: string }[]>(initial?.add ?? [])
   const [newName, setNewName] = useState('')
   const [newTitle, setNewTitle] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const [scanMessage, setScanMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const router = useRouter()
+
+  const rescan = async () => {
+    setScanning(true)
+    setScanMessage(null)
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/team-roster`, { method: 'POST' })
+      const body = (await res.json().catch(() => ({}))) as { summary?: RescanSummary; error?: string }
+      if (!res.ok || !body.summary) {
+        setScanMessage({ ok: false, text: body.error ?? 'Scan failed' })
+        return
+      }
+      const s = body.summary
+      setScanMessage({
+        ok: true,
+        text: `Found ${s.found} on the current site (${s.added} new) · ${s.withBio} with a bio · ${s.withPhoto} with a photo${s.warnings.length ? ` · ${s.warnings.length} warning${s.warnings.length === 1 ? '' : 's'}` : ''}`,
+      })
+      router.refresh()
+    } finally {
+      setScanning(false)
+    }
+  }
 
   useEffect(() => {
     const keep = members.filter((m) => decisions[m.name] !== 'remove').map((m) => m.name)
@@ -46,6 +75,20 @@ export default function TeamReviewList({
 
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={rescan}
+          disabled={scanning}
+          className="rounded-pill border border-brand-cyan px-3 py-1 text-xs font-heading font-semibold text-brand-cyan-dark hover:bg-brand-cyan/10 disabled:opacity-40"
+        >
+          {scanning ? 'Scanning team page…' : 'Re-scan team page'}
+        </button>
+        <span className="text-xs font-body text-text-muted">Pulls everyone on the current site’s team page, with their photo and word-for-word bio.</span>
+      </div>
+      {scanMessage && (
+        <p className={`text-xs font-body ${scanMessage.ok ? 'text-success' : 'text-error'}`}>{scanMessage.text}</p>
+      )}
       {members.length === 0 && added.length === 0 && (
         <p className="text-text-muted text-xs font-body">No team members detected on the site — add anyone who should appear.</p>
       )}
@@ -57,6 +100,8 @@ export default function TeamReviewList({
             <div className="min-w-0">
               <span className={`text-sm font-heading font-semibold ${removed ? 'text-text-muted line-through' : 'text-text-primary'}`}>{m.name}</span>
               {m.title && <span className="text-text-secondary text-xs font-body ml-2">{m.title}</span>}
+              {m.hasBio && <span className="ml-2 inline-flex rounded-pill bg-info/10 text-info px-1.5 py-0.5 text-[10px] font-heading font-semibold uppercase">bio page</span>}
+              {!m.hasPhoto && <span className="ml-2 inline-flex rounded-pill bg-surface-card border border-border-default text-text-muted px-1.5 py-0.5 text-[10px] font-heading font-semibold uppercase">no photo</span>}
             </div>
             <div className="flex shrink-0 rounded-pill border border-border-default overflow-hidden">
               <button

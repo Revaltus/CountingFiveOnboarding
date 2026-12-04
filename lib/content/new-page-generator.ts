@@ -111,7 +111,7 @@ Produce 3-6 sections that make a complete, lean page for a human reader. Section
 // Turn a finalized GeneratedResult into the exact subset buildPageMarkdown
 // needs. No generated_pages row is written — post-publish the repo is the
 // source of truth (same as every other editor mutation).
-function toPageMarkdownInput(
+export function toPageMarkdownInput(
   pageTitle: string,
   pageUrl: string,
   meta: Awaited<ReturnType<typeof generateAndFinalizePage>>['metadata'],

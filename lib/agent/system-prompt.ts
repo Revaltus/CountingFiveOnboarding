@@ -264,10 +264,12 @@ function trimContentGenFields(rest: Record<string, unknown>): Record<string, unk
       const {
         bio, expertise, associations, press,
         previousEmployers, education, externalFootprint, specializations,
+        photoUrl, bioUrl, bioSnapshot, slug, siteOrder,
         ...keep
       } = t
       void bio; void expertise; void associations; void press
       void previousEmployers; void education; void externalFootprint; void specializations
+      void photoUrl; void bioUrl; void bioSnapshot; void slug; void siteOrder
       return keep
     })
   }

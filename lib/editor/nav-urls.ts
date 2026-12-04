@@ -10,6 +10,8 @@ export type EditNavItem = {
   url: string
   slug: string
   originalUrl?: string
+  /** Side-nav-only child (team bio pages); carried through to nav.json. */
+  sideNavOnly?: boolean
   children?: EditNavItem[]
 }
 
@@ -67,6 +69,7 @@ export function toEditItems(items: NavItem[]): EditNavItem[] {
     url: it.url,
     slug: lastSegment(it.url),
     originalUrl: it.url,
+    ...(it.sideNavOnly ? { sideNavOnly: true } : {}),
     children: it.children ? toEditItems(it.children) : undefined,
   }))
 }
@@ -94,6 +97,7 @@ export function toNavItems(items: EditNavItem[]): NavItem[] {
   return items.map((it) => ({
     label: it.label,
     url: it.url,
+    ...(it.sideNavOnly ? { sideNavOnly: true } : {}),
     ...(it.children && it.children.length > 0
       ? { children: toNavItems(it.children) }
       : {}),

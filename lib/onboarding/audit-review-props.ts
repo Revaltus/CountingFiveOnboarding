@@ -126,6 +126,8 @@ export function buildAuditReviewProps(schema: SessionSchema): AuditReviewProps {
       return {
         name: t.name,
         title: t.title?.trim() || undefined,
+        ...(t.bioSnapshot ? { hasBio: true } : {}),
+        ...(t.photoUrl ? { hasPhoto: true } : {}),
         ...(g ? { suggestion: { decision: g.decision, rationale: g.rationale, ...(g.confidence ? { confidence: g.confidence } : {}) } } : {}),
       }
     })

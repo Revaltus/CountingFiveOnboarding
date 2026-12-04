@@ -15,6 +15,7 @@ import type { AuditResult } from '@/types/audit-result'
 import type { TokenContext } from './token-pricing'
 import { objArr } from './schema-coerce'
 import { applyDirectivesToSitemap } from './directive-sitemap'
+import { applyTeamPagesToSitemap } from './team-pages'
 import { normalizeSitemapHierarchy } from './sitemap-hierarchy'
 
 type ProposedSitemap = NonNullable<SessionSchema['proposed_sitemap']>
@@ -322,7 +323,7 @@ export async function proposeSitemap(
   // (bring/merge/drop page) are re-applied last so the AI can't undo them.
   const proposal = ensureBlockParents(schema, enriched ? carryMovedFrom(enriched, skeleton) : skeleton, skeleton)
   const directed = applyDirectivesToSitemap({ ...schema, proposed_sitemap: proposal }).proposed_sitemap ?? proposal
-  return normalizeSitemapHierarchy(directed)
+  return normalizeSitemapHierarchy(applyTeamPagesToSitemap(schema, directed))
 }
 
 // The enrichment may already move an existing page under its new hub
