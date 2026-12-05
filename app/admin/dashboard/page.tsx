@@ -186,7 +186,7 @@ export default async function DashboardPage({
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-pill border border-border-default bg-surface-card p-1">
-          {STATUS_FILTERS.filter((s) => s !== 'archived').map((s) => (
+          {STATUS_FILTERS.map((s) => (
             <Link
               key={s}
               href={filterHref({ status: s })}

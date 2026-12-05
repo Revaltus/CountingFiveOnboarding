@@ -29,11 +29,17 @@ export default function SessionRowActions({
   async function handleArchiveToggle() {
     setArchiving(true)
     try {
-      await fetch(`/api/sessions/${sessionId}/archive`, {
+      const res = await fetch(`/api/sessions/${sessionId}/archive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ archived: !isArchived }),
       })
+      if (!res.ok) {
+        // e.g. 409 when restoring would duplicate a live session for the domain
+        const data = (await res.json().catch(() => ({}))) as { error?: string }
+        alert(data.error ?? `Couldn't ${isArchived ? 'restore' : 'archive'} this session.`)
+        return
+      }
       router.refresh()
     } finally {
       setArchiving(false)
