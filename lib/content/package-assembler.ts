@@ -941,10 +941,44 @@ export async function planDeliverablePush(deploy: DeployContext): Promise<Deploy
 export async function previewRedeploy(
   slug: string
 ): Promise<{ previouslyDeployed: boolean; preserved: SkippedFile[] }> {
-  const state = await loadDeployState(slug)
+  let state: DeployState
+  try {
+    state = await loadDeployState(slug)
+  } catch (err) {
+    if (isUnbuiltRepoError(err)) return { previouslyDeployed: false, preserved: [] }
+    throw err
+  }
   return {
     previouslyDeployed: state.baseline !== null,
     preserved: previewPreservedFiles(state.draftBlobs, state.baseline),
+  }
+}
+
+// A repo that doesn't exist yet (404) or has no commits (409 "Git Repository is
+// empty") has, by definition, never received a package.
+export function isUnbuiltRepoError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null || !('status' in err)) return false
+  const status = (err as { status: unknown }).status
+  if (status === 404) return true
+  const message = err instanceof Error ? err.message : ''
+  return status === 409 && /repository is empty/i.test(message)
+}
+
+// Read-only "has a content package ever been pushed to this repo?". A linked,
+// template-seeded repo has none of the generated pages until Assemble/Publish
+// runs, and the editor would otherwise show it as a site with no pages.
+export async function hasDeployedPackage(slug: string): Promise<boolean> {
+  try {
+    const tree = await listTree(slug, DRAFT_BRANCH)
+    const paths = new Set(tree.filter((t) => t.type === 'blob').map((t) => t.path))
+    if (paths.has(DEPLOY_MANIFEST_PATH)) return true
+    // Pre-manifest deploys: findLastDeployCommitSha walks content/brand.md
+    // history, which only a package writes, so skip the API call without it.
+    if (!paths.has('content/brand.md')) return false
+    return (await findLastDeployCommitSha(slug)) !== null
+  } catch (err) {
+    if (isUnbuiltRepoError(err)) return false
+    throw err
   }
 }
 

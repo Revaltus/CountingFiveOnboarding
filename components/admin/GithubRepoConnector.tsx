@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { normalizeRepoInput } from '@/lib/github/repo-slug'
 
 const SLUG_HINT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/
 
@@ -42,9 +43,10 @@ export default function GithubRepoConnector({
         ? ` Skipped ${data.skippedWorkflowFiles} .github/workflows file(s) — grant the App "Workflows" permission and re-seed to include them.`
         : ''
       setSeedMsg(
-        data.seeded
+        (data.seeded
           ? `Seeded ${data.fileCount} template file(s) to the repo.${workflowNote}`
-          : 'Repo already has template files — nothing to seed.'
+          : 'Repo already has template files — nothing to seed.') +
+          ' Next: push the generated pages with Publish site live (or Assemble package) in the Deliverables step below. Until then the editor shows only the template.'
       )
     } catch (err) {
       setSeedError(err instanceof Error ? err.message : 'Seed failed')
@@ -88,7 +90,7 @@ export default function GithubRepoConnector({
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const slug = draft.trim()
+    const slug = normalizeRepoInput(draft)
     if (!slug) {
       setError('Enter a repo slug')
       return
@@ -100,7 +102,7 @@ export default function GithubRepoConnector({
     void save(slug)
   }
 
-  const isDirty = draft.trim() !== (current ?? '')
+  const isDirty = normalizeRepoInput(draft) !== (current ?? '')
 
   return (
     <section className="bg-surface-card border border-border-default rounded-lg p-4 mb-6">
@@ -132,8 +134,9 @@ export default function GithubRepoConnector({
             </a>
           </div>
           <p className="text-xs font-body text-text-muted">
-            The Edit content button on the dashboard is enabled once the
-            content job reaches phase 6 and this slug is set.
+            Linking and seeding only set up the template. The generated pages
+            reach this repo when you run <span className="font-semibold">Publish site live</span> or{' '}
+            <span className="font-semibold">Assemble package</span> in the Deliverables step.
           </p>
 
           <div className="pt-2 border-t border-border-default space-y-2">
@@ -147,7 +150,7 @@ export default function GithubRepoConnector({
                 {seeding ? 'Seeding…' : 'Seed from template'}
               </button>
               <span className="text-xs font-body text-text-muted">
-                One-time: copies the site template into an empty repo. Skips if it already has the template.
+                One-time: copies the blank site template into an empty repo (no generated pages). Skips if it already has the template.
               </span>
             </div>
             {seedMsg && <p className="text-xs font-body text-success">{seedMsg}</p>}

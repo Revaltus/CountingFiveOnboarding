@@ -3,6 +3,7 @@ import { internalError } from '@/lib/api/errors'
 import { createServerClient } from '@/lib/supabase/server'
 import { requireAdminUser } from '@/lib/auth/access'
 import { resolveRepo } from '@/lib/github/app-client'
+import { normalizeRepoInput } from '@/lib/github/repo-slug'
 
 export const runtime = 'nodejs'
 
@@ -41,7 +42,7 @@ export async function PATCH(
   }
 
   const raw = body.githubRepo
-  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  const trimmed = typeof raw === 'string' ? normalizeRepoInput(raw) : ''
   let nextValue: string | null = trimmed === '' ? null : trimmed
 
   if (nextValue !== null && !SLUG_RE.test(nextValue)) {

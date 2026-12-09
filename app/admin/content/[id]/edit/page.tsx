@@ -1,8 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
-import { canPublish, getAccessibleSessionIds, getCurrentUser, getSiteOwnerSessionId, isSiteOwner } from '@/lib/auth/access'
+import { canPublish, getAccessibleSessionIds, getCurrentUser, getSiteOwnerSessionId, hasCapability, isSiteOwner } from '@/lib/auth/access'
 import EditorShell from '@/components/editor/EditorShell'
 import { readDraftLayoutPresets, readDraftTemplateVersion } from '@/lib/design/capabilities-read'
+import { hasDeployedPackage } from '@/lib/content/package-assembler'
 import type { SessionSchema } from '@/types/session-schema'
 import { UUID_RE } from '@/lib/validation/uuid'
 
@@ -70,10 +71,33 @@ export default async function EditPage({
   // editor from opening.
   // The draft design.json layout presets (template 2026.09.9) let the outline
   // say which sections follow one; unreadable ⇒ null ⇒ no hint.
-  const [templateVersion, sitePresets] = await Promise.all([
+  // A linked, template-seeded repo holds none of the generated pages until a
+  // package is pushed (Assemble / Publish site live). Without this warning the
+  // editor shows the template's pages and reads as "the pages never generated".
+  // Unreadable ⇒ assume deployed: the warning must never block a working site.
+  const [templateVersion, sitePresets, deployed] = await Promise.all([
     readDraftTemplateVersion(job.github_repo),
     readDraftLayoutPresets(job.github_repo),
+    hasDeployedPackage(job.github_repo).catch((err: unknown) => {
+      console.warn(`[editor] Could not check deploy state for ${job.github_repo}:`, err)
+      return true
+    }),
   ])
+
+  let undeployed: { jobId: string; approvedPages: number; canPush: boolean } | null = null
+  if (!deployed) {
+    const { count } = await supabase
+      .from('generated_pages')
+      .select('id', { count: 'exact', head: true })
+      .eq('content_job_id', job.id)
+      .not('admin_approved_content', 'is', null)
+    undeployed = {
+      jobId: job.id,
+      approvedPages: count ?? 0,
+      // POST /package is gated by requireContentJobAccess (admin or manager).
+      canPush: user.isAdmin || hasCapability(user, 'manager'),
+    }
+  }
 
   return (
     <EditorShell
@@ -86,6 +110,7 @@ export default async function EditPage({
       viewerCanPublish={canPublish(user)}
       templateVersion={templateVersion}
       sitePresets={sitePresets}
+      undeployed={undeployed}
     />
   )
 }

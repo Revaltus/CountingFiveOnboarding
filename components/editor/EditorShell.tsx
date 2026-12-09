@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import UndeployedPagesBanner from './UndeployedPagesBanner'
 import EditorTopBar, { type EditorStatus } from './EditorTopBar'
 import FileTree, { MEDIA_VIEW, RESOURCES_VIEW, ONEOFF_VIEW, CHANGES_VIEW, THEME_VIEW, CLIENT_CENTER_VIEW, EDIT_STATS_VIEW, type TreeFile } from './FileTree'
 import PageEditor from './PageEditor'
@@ -56,6 +57,7 @@ export default function EditorShell({
   viewerCanPublish = false,
   templateVersion = null,
   sitePresets = null,
+  undeployed = null,
 }: {
   sessionId: string
   firmName: string
@@ -78,6 +80,9 @@ export default function EditorShell({
   // The draft design.json layout presets (template 2026.09.9), read
   // server-side; the Sections outline marks sections that follow one.
   sitePresets?: LayoutPresets | null
+  // Set when the linked repo never received a content package (only the
+  // template seed): the editor warns that the generated pages aren't in it.
+  undeployed?: { jobId: string; approvedPages: number; canPush: boolean } | null
 }) {
   const [tree, setTree] = useState<TreeFile[]>([])
   const [status, setStatus] = useState<EditorStatus | null>(null)
@@ -1127,6 +1132,14 @@ export default function EditorShell({
         onResetDraft={isAdmin ? resetDraft : undefined}
         onRepullDone={() => void refreshStatus()}
       />
+      {undeployed && (
+        <UndeployedPagesBanner
+          sessionId={sessionId}
+          jobId={undeployed.jobId}
+          approvedPages={undeployed.approvedPages}
+          canPush={undeployed.canPush}
+        />
+      )}
       {(isLivePage || isDraftPage) && selectedPath && !designActive && (
         <div className="px-6 py-2 border-b border-border-default bg-surface-default flex items-center justify-end gap-2">
           {isPostPage && publishAllowed && (

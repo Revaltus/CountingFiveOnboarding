@@ -12,6 +12,8 @@ export type ContentRow = {
   approvedAt: string | null
   phase: number | null
   canEditContent: boolean
+  // Repo linked but no package ever assembled: the editor shows only the template.
+  pagesNotPushed: boolean
 }
 
 const CONTENT_PHASE_LABELS: Record<number, string> = {
@@ -118,6 +120,24 @@ export default function ContentTable({
                   <div className="flex items-center justify-end gap-3">
                     {canOnboard && (
                       <GenerateContentModal sessionId={row.id} contentComplete={row.phase === 6} />
+                    )}
+                    {row.pagesNotPushed && (
+                      canOnboard ? (
+                        <Link
+                          href={`/admin/content/${row.id}`}
+                          className="inline-flex items-center rounded-badge px-2.5 py-1 font-heading text-[10.5px] font-semibold uppercase tracking-[0.04em] bg-warning/10 text-warning-strong hover:bg-warning/20 transition-colors"
+                          title="The generated pages were never pushed to the site repo. Open Deliverables and Assemble or Publish."
+                        >
+                          Pages not pushed
+                        </Link>
+                      ) : (
+                        <span
+                          className="inline-flex items-center rounded-badge px-2.5 py-1 font-heading text-[10.5px] font-semibold uppercase tracking-[0.04em] bg-warning/10 text-warning-strong"
+                          title="The generated pages were never pushed to the site repo. Ask an admin or manager to push them."
+                        >
+                          Pages not pushed
+                        </span>
+                      )
                     )}
                     {row.phase === 6 && (
                       row.canEditContent ? (

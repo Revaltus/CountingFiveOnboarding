@@ -43,6 +43,15 @@ export default async function ContentHubPage() {
     (contentJobs ?? []).map(j => [j.session_id, j])
   )
 
+  // Every Assemble/Publish run stores content-packages/{sessionId}/; a linked
+  // repo without one only has the template seed — the generated pages were
+  // never pushed. One listing instead of a GitHub call per row.
+  const { data: packageDirs, error: packageDirsError } = await supabase.storage
+    .from('session-assets')
+    .list('content-packages', { limit: 1000 })
+  if (packageDirsError) console.warn('[content-hub] Could not list content packages:', packageDirsError.message)
+  const packagedSessions = packageDirsError ? null : new Set((packageDirs ?? []).map((d) => d.name))
+
   const rows: ContentRow[] = (sessions ?? []).map((session) => {
     const job = jobBySession.get(session.id)
     const firmName = typeof session.firm_name === 'string' && session.firm_name.trim()
@@ -55,6 +64,8 @@ export default async function ContentHubPage() {
       approvedAt: session.approved_at,
       phase: job?.phase ?? null,
       canEditContent: (job?.phase ?? 0) >= 6 && !!job?.github_repo,
+      pagesNotPushed:
+        packagedSessions !== null && (job?.phase ?? 0) >= 6 && !!job?.github_repo && !packagedSessions.has(session.id),
     }
   })
 
