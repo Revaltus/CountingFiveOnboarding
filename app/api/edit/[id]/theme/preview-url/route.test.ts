@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   classify: vi.fn((_repo: string, _u: string): 'vercel' | 'override' => 'override'),
   updateError: null as { message: string } | null,
   updates: [] as unknown[],
+  derive: vi.fn((_repo: string): string | null => null),
 }))
 
 vi.mock('../../_helpers', () => ({
@@ -14,6 +15,7 @@ vi.mock('../../_helpers', () => ({
 vi.mock('@/lib/theme-preview/site-url', () => ({
   resolvePreviewSiteUrl: (a: unknown) => m.resolve(a),
   classifyStoredPreviewUrl: (repo: string, u: string) => m.classify(repo, u),
+  describeDeriveFailure: (repo: string) => m.derive(repo),
 }))
 vi.mock('@/lib/github/repo-files', () => ({ MAIN_BRANCH: 'main', readSiteConfigSiteUrl: async () => 'https://www.acmecpa.com' }))
 vi.mock('@/lib/supabase/server', () => ({
@@ -38,6 +40,7 @@ const patch = (previewUrl: unknown) =>
 beforeEach(() => {
   m.resolve.mockReset()
   m.classify.mockReset().mockReturnValue('override')
+  m.derive.mockReset().mockReturnValue(null)
   m.updateError = null
   m.updates = []
 })
@@ -51,6 +54,7 @@ describe('GET /theme/preview-url — source', () => {
       source: 'override',
       configUrl: 'https://www.acmecpa.com',
       effectiveUrl: 'https://staging.acme.test/',
+      autoDetectError: null,
     })
   })
 
@@ -68,6 +72,15 @@ describe('GET /theme/preview-url — source', () => {
     m.resolve.mockResolvedValue({ url: 'https://www.acmecpa.com', source: 'config' })
     const body = await (await GET(new Request('http://x'), params)).json()
     expect(body).toMatchObject({ source: 'siteUrl', previewUrl: null, effectiveUrl: 'https://www.acmecpa.com' })
+  })
+
+  it('explains a failed auto-detect only when the preview fell back to site.config', async () => {
+    m.derive.mockReturnValue('Auto-detect failed.')
+    m.resolve.mockResolvedValue({ url: 'https://www.acmecpa.com', source: 'config' })
+    expect((await (await GET(new Request('http://x'), params)).json()).autoDetectError).toBe('Auto-detect failed.')
+    expect(m.derive).toHaveBeenCalledWith('o/r')
+    m.resolve.mockResolvedValue({ url: 'https://staging.acme.test/', source: 'override' })
+    expect((await (await GET(new Request('http://x'), params)).json()).autoDetectError).toBeNull()
   })
 })
 
@@ -92,6 +105,7 @@ describe('PATCH /theme/preview-url', () => {
       source: 'override',
       configUrl: null,
       effectiveUrl: 'https://acme.vercel.app/',
+      autoDetectError: null,
     })
   })
 

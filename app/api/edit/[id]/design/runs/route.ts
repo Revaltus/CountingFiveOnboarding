@@ -9,6 +9,7 @@ import { ActiveRunExistsError, createRun } from '@/lib/design/run-store'
 import { parseCreateRunBody } from '@/lib/design/run-request'
 import { chainOrFail, failActiveRun, STEP_CHAIN_ERROR } from '@/lib/design/run-trigger'
 import { loadLatestRunDto } from '@/lib/design/run-view'
+import { loadRenderShell } from '@/lib/design/render/render-shell'
 import { requireDesignAdmin } from '../_design'
 
 export const runtime = 'nodejs'
@@ -41,7 +42,11 @@ export async function GET(_req: Request, { params }: Params) {
 // POST — start a design run: validate, snapshot the draft theme shas + the
 // template capability tier, insert a queued run (one active run per session),
 // then kick off the first step in the background. The heavy work (brief,
-// model, renderer) happens in the step route, never here.
+// model, renderer) happens in the step route, never here — except one fetch of
+// the page the run is judged on: a run against an unreachable or wrong site
+// (e.g. the old site via the site.config fallback) would spend the concept
+// budget with no markup, no renders and no critique, so it is refused up
+// front. A transient 5xx still starts (the step chain retries it).
 export async function POST(req: Request, { params }: Params) {
   const { id } = await params
   const ctx = await requireDesignAdmin(id)
@@ -58,6 +63,10 @@ export async function POST(req: Request, { params }: Params) {
     const known = new Set((await listInputs(supabase, ctx.sessionId)).map((i) => i.id))
     if (request.inputIds.some((i) => !known.has(i))) {
       return NextResponse.json({ error: 'One or more selected inputs no longer exist — refresh and try again.' }, { status: 400 })
+    }
+    const shell = await loadRenderShell({ jobId: ctx.jobId, githubRepo: ctx.githubRepo }, request.pagePath)
+    if (!shell.ok && !shell.retryable) {
+      return NextResponse.json({ error: `Can't start the run: ${shell.reason}`, code: 'preview_unreachable' }, { status: 422 })
     }
     const snapshot = await readDraftThemeSnapshot(ctx.githubRepo) // also ensures the draft branch
     const capabilities = (await readEffectiveCapabilities({ githubRepo: ctx.githubRepo, jobId: ctx.jobId })).effective

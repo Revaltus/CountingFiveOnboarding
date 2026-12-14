@@ -90,21 +90,33 @@ export async function isRevaltusSite(url: string): Promise<boolean> {
 const MAX_DEPLOYMENTS = 3
 export const VERCEL_BOT = 'vercel[bot]'
 
+// Why a derivation found nothing, for the operator-facing preview-URL hint.
+// 'github_access': GitHub refused the read (403/404 — the App lacks Deployments
+// or Commit statuses read access on this repo, or isn't installed on it).
+export type DeriveFailure = 'github_access' | 'no_vercel_deploys' | 'unverified' | 'error'
+
+function githubStatus(err: unknown): number | undefined {
+  const status = (err as { status?: unknown } | null)?.status
+  return typeof status === 'number' ? status : undefined
+}
+
 // Latest Production deployments (created by vercel[bot]) → their sha's
 // Vercel commit statuses (created by vercel[bot]) → the
 // project → https://<project>.vercel.app/, returned only once verified (the
 // page has the Revaltus marker). Null when GitHub has no Vercel deploys for
 // the repo (no Vercel project yet, or the App lacks Deployments / Commit
-// statuses read access) or nothing verifies. Never throws.
-export async function deriveVercelPreviewUrl(githubRepo: string): Promise<string | null> {
+// statuses read access) or nothing verifies; `onFailure` then gets the reason.
+// Never throws.
+export async function deriveVercelPreviewUrl(githubRepo: string, onFailure?: (reason: DeriveFailure) => void): Promise<string | null> {
   try {
     const octokit = getOctokit()
     const { owner, repo } = resolveRepo(githubRepo)
     const { data: deployments } = await octokit.repos.listDeployments({ owner, repo, environment: 'Production', per_page: 10 })
     const tried = new Set<string>()
+    const vercelDeploys = deployments.filter((x) => x.creator?.login === VERCEL_BOT)
     // Only records Vercel itself wrote: anyone with repo write access can
     // create a deployment or a commit status with any context/target_url.
-    for (const d of deployments.filter((x) => x.creator?.login === VERCEL_BOT).slice(0, MAX_DEPLOYMENTS)) {
+    for (const d of vercelDeploys.slice(0, MAX_DEPLOYMENTS)) {
       const [statuses, commitStatuses] = await Promise.all([
         octokit.repos.listDeploymentStatuses({ owner, repo, deployment_id: d.id, per_page: 10 }),
         octokit.repos.listCommitStatusesForRef({ owner, repo, ref: d.sha, per_page: 30 }),
@@ -121,9 +133,12 @@ export async function deriveVercelPreviewUrl(githubRepo: string): Promise<string
       tried.add(url)
       if (await isRevaltusSite(url)) return url
     }
+    onFailure?.(vercelDeploys.length === 0 ? 'no_vercel_deploys' : 'unverified')
     return null
   } catch (err) {
     console.warn(`[preview-url] Could not derive the Vercel address for ${githubRepo}:`, err instanceof Error ? err.message : err)
+    const status = githubStatus(err)
+    onFailure?.(status === 403 || status === 404 ? 'github_access' : 'error')
     return null
   }
 }

@@ -116,4 +116,6 @@ export type PreviewUrlInfo = {
   configUrl: string | null
   /** What the preview will actually fetch: previewUrl ?? (verified Vercel address) ?? configUrl. */
   effectiveUrl: string | null
+  /** Why the Vercel address couldn't be auto-detected, when the preview fell back to configUrl and the reason is known. */
+  autoDetectError: string | null
 }

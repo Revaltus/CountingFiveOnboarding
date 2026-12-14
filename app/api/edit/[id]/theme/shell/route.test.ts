@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextResponse } from 'next/server'
 
 const SID = '7ce3c00a-f6ad-41f3-86cc-6bdfc3af7184'
-const m = vi.hoisted(() => ({ ctx: vi.fn(), siteUrl: vi.fn(), get: vi.fn() }))
+const m = vi.hoisted(() => ({ ctx: vi.fn(), siteUrl: vi.fn(), get: vi.fn(), source: { value: 'override' as string }, derive: vi.fn((): string | null => null) }))
 
 vi.mock('../../_helpers', () => ({ resolveEditContext: (id: string) => m.ctx(id) }))
-vi.mock('@/lib/theme-preview/site-url', () => ({ getPreviewSiteUrl: (a: unknown) => m.siteUrl(a) }))
+vi.mock('@/lib/theme-preview/site-url', () => ({
+  resolvePreviewSiteUrl: async (a: unknown) => ({ url: await m.siteUrl(a), source: m.source.value }),
+  describeDeriveFailure: () => m.derive(),
+  configFallbackHint: (_repo: string, url: string) => `HINT(${url})`,
+}))
 // The real buildPreviewShell (with its marker guard) runs; only the network is mocked.
 vi.mock('@/lib/audit/crawl', () => ({ safeGet: (u: string) => m.get(u) }))
 
@@ -24,6 +28,8 @@ beforeEach(() => {
   m.ctx.mockReset().mockResolvedValue({ jobId: 'j', githubRepo: 'o/r', user: { isAdmin: true } })
   m.siteUrl.mockReset().mockResolvedValue('https://www.acmecpa.com/')
   m.get.mockReset()
+  m.source.value = 'override'
+  m.derive.mockReset().mockReturnValue(null)
 })
 
 describe('GET /theme/shell', () => {
@@ -51,6 +57,22 @@ describe('GET /theme/shell', () => {
   it('keeps an unreachable site a 502', async () => {
     m.get.mockResolvedValue(null)
     expect((await GET(req(), params)).status).toBe(502)
+  })
+
+  it('turns any failure of the site.config fallback into the 422 fix-the-URL notice', async () => {
+    m.source.value = 'config'
+    m.get.mockResolvedValue({ ...page(''), status: 404 })
+    const res = await GET(req(), params)
+    expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({ error: 'The live site returned HTTP 404. HINT(https://www.acmecpa.com/)', code: 'not_revaltus' })
+  })
+
+  it('appends the auto-detect failure to a not-Revaltus fallback', async () => {
+    m.source.value = 'config'
+    m.derive.mockReturnValue('Auto-detect failed.')
+    m.get.mockResolvedValue(page('<meta name="generator" content="WordPress 6.6">'))
+    const body = (await (await GET(req(), params)).json()) as { error: string }
+    expect(body.error).toMatch(/Vercel address, e\.g\. https:\/\/<project>\.vercel\.app\. Auto-detect failed\.$/)
   })
 
   it('403s a non-admin before any fetch', async () => {

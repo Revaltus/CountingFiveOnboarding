@@ -584,6 +584,11 @@ export default function ThemeStudio({
                   ? "Using the site's configured URL. Enter the site's Vercel address above to preview it before DNS cutover."
                   : "Set the deployed site URL to preview (e.g. the site's Vercel address)."}
           </span>
+          {info?.autoDetectError && (
+            <span role="status" className="w-full font-body text-[11px] text-warning-strong">
+              {info.autoDetectError} Enter the address above.
+            </span>
+          )}
         </form>
 
         {loading ? (

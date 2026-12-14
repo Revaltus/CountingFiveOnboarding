@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { resolveEditContext } from '../../_helpers'
 import { createServerClient } from '@/lib/supabase/server'
 import { MAIN_BRANCH, readSiteConfigSiteUrl } from '@/lib/github/repo-files'
-import { classifyStoredPreviewUrl, resolvePreviewSiteUrl } from '@/lib/theme-preview/site-url'
+import { classifyStoredPreviewUrl, describeDeriveFailure, resolvePreviewSiteUrl } from '@/lib/theme-preview/site-url'
 import { internalError } from '@/lib/api/errors'
 import type { PreviewUrlInfo } from '../_theme'
 
@@ -61,7 +61,8 @@ async function previewUrlInfo(ctx: { jobId: string; githubRepo: string }): Promi
   else if (resolved.source === 'vercel') source = 'vercel'
   else source = resolved.url ? classifyStoredPreviewUrl(ctx.githubRepo, resolved.url) : 'override'
   const previewUrl = resolved.source === 'config' ? null : resolved.url
-  return { previewUrl, source, configUrl, effectiveUrl: resolved.url }
+  const autoDetectError = resolved.source === 'config' ? describeDeriveFailure(ctx.githubRepo) : null
+  return { previewUrl, source, configUrl, effectiveUrl: resolved.url, autoDetectError }
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -97,7 +98,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json(await previewUrlInfo(ctx))
   } catch (err) {
     console.warn('[theme-preview-url] Saved the preview URL but could not re-resolve it:', err instanceof Error ? err.message : err)
-    const saved: PreviewUrlInfo = { previewUrl: next, source: next ? 'override' : 'siteUrl', configUrl: null, effectiveUrl: next }
+    const saved: PreviewUrlInfo = { previewUrl: next, source: next ? 'override' : 'siteUrl', configUrl: null, effectiveUrl: next, autoDetectError: null }
     return NextResponse.json(saved)
   }
 }

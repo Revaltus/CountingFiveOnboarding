@@ -2,10 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import sharp from 'sharp'
 import { RID, SID } from '../__fixtures__/rows'
 
-const m = vi.hoisted(() => ({ render: vi.fn(), store: vi.fn(async (..._a: unknown[]) => {}), siteUrl: vi.fn(), shell: vi.fn() }))
+const m = vi.hoisted(() => ({ render: vi.fn(), store: vi.fn(async (..._a: unknown[]) => {}), siteUrl: vi.fn(), shell: vi.fn(), derive: vi.fn((): string | null => null) }))
 vi.mock('./render-composed', () => ({ renderComposed: (a: unknown) => m.render(a) }))
 vi.mock('../storage', async (orig) => ({ ...((await orig()) as object), storeDesignImage: (...a: unknown[]) => m.store(...a) }))
-vi.mock('@/lib/theme-preview/site-url', () => ({ getPreviewSiteUrl: (a: unknown) => m.siteUrl(a) }))
+vi.mock('@/lib/theme-preview/site-url', () => ({
+  resolvePreviewSiteUrl: async (a: unknown) => {
+    const r = (await m.siteUrl(a)) as string | { url: string | null; source: string } | null
+    return r !== null && typeof r === 'object' ? r : { url: r, source: 'override' }
+  },
+  describeDeriveFailure: () => m.derive(),
+  configFallbackHint: (_repo: string, url: string) => `HINT(${url})`,
+}))
 vi.mock('@/lib/theme-preview/build-preview-shell', () => ({ buildPreviewShell: (u: string) => m.shell(u) }))
 
 import { loadRenderShell, renderAndStoreFolds, renderErrorMessage, renderFoldsTo } from './render-folds'
@@ -137,6 +144,25 @@ describe('loadRenderShell', () => {
     expect(await loadRenderShell({ jobId: 'j', githubRepo: 'o/r' }, '/')).toEqual({
       ok: false,
       reason: "https://acme.com isn't the Revaltus-built site",
+      retryable: false,
+    })
+  })
+  it('names the site.config fallback and never retries it, even on a 5xx', async () => {
+    m.siteUrl.mockResolvedValue({ url: 'https://acme-old.example.com', source: 'config' })
+    m.shell.mockResolvedValue({ ok: false, reason: 'The live site returned HTTP 503.', status: 503 })
+    expect(await loadRenderShell({ jobId: 'j', githubRepo: 'o/r' }, '/')).toEqual({
+      ok: false,
+      reason: 'The live site returned HTTP 503. HINT(https://acme-old.example.com)',
+      retryable: false,
+    })
+  })
+  it('adds the auto-detect failure to a not-Revaltus fallback', async () => {
+    m.siteUrl.mockResolvedValue({ url: 'https://acme.com', source: 'config' })
+    m.derive.mockReturnValueOnce('Auto-detect failed.')
+    m.shell.mockResolvedValue({ ok: false, reason: "https://acme.com isn't the Revaltus-built site", code: 'not_revaltus' })
+    expect(await loadRenderShell({ jobId: 'j', githubRepo: 'o/r' }, '/')).toEqual({
+      ok: false,
+      reason: "https://acme.com isn't the Revaltus-built site Auto-detect failed.",
       retryable: false,
     })
   })

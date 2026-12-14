@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { resolveEditContext } from '../../_helpers'
 import { buildPreviewShell } from '@/lib/theme-preview/build-preview-shell'
-import { getPreviewSiteUrl } from '@/lib/theme-preview/site-url'
+import { configFallbackHint, describeDeriveFailure, resolvePreviewSiteUrl } from '@/lib/theme-preview/site-url'
 import { resolvePreviewPageUrl } from '@/lib/theme-preview/page-path'
 import { internalError } from '@/lib/api/errors'
 
@@ -11,7 +11,7 @@ export const maxDuration = 30
 // GET a re-skinnable shell of the client's REAL deployed site (homepage) for the
 // Theme Studio preview. Admin-only. Fetched once per studio session; the client
 // re-skins it locally as the theme sources change. The deployed host comes from
-// getPreviewSiteUrl (operator override → the repo's Vercel alias → site.config
+// resolvePreviewSiteUrl (operator override → the repo's Vercel alias → site.config
 // siteUrl on MAIN), never client input. A page without the Revaltus template
 // marker is refused with a 422 (see lib/theme-preview/revaltus-marker.ts).
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,8 +26,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
 
   let siteUrl: string | null
+  let source: 'override' | 'vercel' | 'config'
   try {
-    siteUrl = await getPreviewSiteUrl({ jobId: ctx.jobId, githubRepo })
+    ;({ url: siteUrl, source } = await resolvePreviewSiteUrl({ jobId: ctx.jobId, githubRepo }))
   } catch (err) {
     return internalError('theme-shell', err, 'Could not look up the preview URL.')
   }
@@ -48,7 +49,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     // A reachable page without the Revaltus marker (the client's old site
     // before DNS cutover) is an operator-fixable config problem, not a 502.
     if (shell.code === 'not_revaltus') {
-      return NextResponse.json({ error: shell.reason, code: shell.code }, { status: 422 })
+      const derive = source === 'config' ? describeDeriveFailure(githubRepo) : null
+      return NextResponse.json({ error: derive ? `${shell.reason} ${derive}` : shell.reason, code: shell.code }, { status: 422 })
+    }
+    // Any failure of the site.config fallback is the same operator-fixable
+    // problem (the old site), shown as the same fix-the-URL notice.
+    if (source === 'config') {
+      return NextResponse.json({ error: `${shell.reason} ${configFallbackHint(githubRepo, siteUrl)}`, code: 'not_revaltus' }, { status: 422 })
     }
     return NextResponse.json({ error: shell.reason }, { status: 502 })
   }

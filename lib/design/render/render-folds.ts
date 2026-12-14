@@ -13,15 +13,12 @@
 // back as a readable, provider-free `error` alongside whatever was stored.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import { getPreviewSiteUrl } from '@/lib/theme-preview/site-url'
-import { resolvePreviewPageUrl } from '@/lib/theme-preview/page-path'
-import { buildPreviewShell } from '@/lib/theme-preview/build-preview-shell'
 import { composeThemeDoc, type ComposedTheme } from '../composed-theme'
 import { combineMetrics, evaluatePageSample, type RenderMetrics, type ViewportMetrics } from '../metrics'
 import { designStoragePath, storeDesignImage, toWebp } from '../storage'
 import type { RunScreenshot, RunViewport } from '../run-types'
 
-export type RenderShell = { origin: string; shellHtml: string }
+import type { RenderShell } from './render-shell'
 export type FoldRenderResult = { shots: RunScreenshot[]; desktopWebp: Buffer | null; metrics: RenderMetrics | null; error: string | null }
 
 const VIEWPORTS: RunViewport[] = ['desktop', 'mobile']
@@ -41,26 +38,7 @@ export function renderErrorMessage(err: unknown): string {
   return 'The render failed.'
 }
 
-// A live-site 5xx (Vercel's 508 recursion refusal when the fetch runs deep in
-// a step chain, or a site briefly down) is transient: the caller may retry it
-// from a fresh chain. Anything else (no preview URL, a 4xx, a blocked URL,
-// not HTML) is not.
-export function isRetryableShellStatus(status: number | undefined): boolean {
-  return status !== undefined && status >= 500 && status <= 599
-}
-
-export async function loadRenderShell(
-  target: { jobId: string; githubRepo: string },
-  pagePath: string
-): Promise<{ ok: true; shell: RenderShell; path: string } | { ok: false; reason: string; retryable: boolean }> {
-  const siteUrl = await getPreviewSiteUrl(target)
-  if (!siteUrl) return { ok: false, reason: 'No preview URL is set for this client.', retryable: false }
-  const page = resolvePreviewPageUrl(siteUrl, pagePath)
-  if (!page.ok) return { ok: false, reason: page.reason, retryable: false }
-  const shell = await buildPreviewShell(page.url)
-  if (!shell.ok) return { ok: false, reason: shell.reason, retryable: isRetryableShellStatus(shell.status) }
-  return { ok: true, shell: { origin: shell.origin, shellHtml: shell.shellHtml }, path: page.path }
-}
+export { isRetryableShellStatus, loadRenderShell, type RenderShell } from './render-shell'
 
 export type FoldRenderDetail = FoldRenderResult & { images: { viewport: RunViewport; webp: Buffer }[] }
 

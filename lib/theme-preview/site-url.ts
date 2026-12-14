@@ -12,7 +12,7 @@
 import { after } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { MAIN_BRANCH, readSiteConfigSiteUrl } from '@/lib/github/repo-files'
-import { deriveVercelPreviewUrl } from './vercel-alias'
+import { deriveVercelPreviewUrl, type DeriveFailure } from './vercel-alias'
 
 export type PreviewUrlSource = 'override' | 'vercel' | 'config'
 export type ResolvedPreviewUrl = { url: string | null; source: PreviewUrlSource }
@@ -25,7 +25,7 @@ export type ResolvedPreviewUrl = { url: string | null; source: PreviewUrlSource 
 //   re-run the lookup on every 8 s deploy-status poll (only the cheap write
 //   is retried).
 export const DERIVE_RETRY_MS = 10 * 60_000
-const failedAt = new Map<string, number>()
+const failedAt = new Map<string, { at: number; reason: DeriveFailure | null }>()
 const found = new Map<string, { url: string; at: number }>()
 const inflight = new Map<string, Promise<string | null>>()
 
@@ -41,16 +41,17 @@ export async function lookupVercelPreviewUrl(githubRepo: string, now: number = D
   const hit = found.get(githubRepo)
   if (hit && now - hit.at < DERIVE_RETRY_MS) return hit.url
   const last = failedAt.get(githubRepo)
-  if (last !== undefined && now - last < DERIVE_RETRY_MS) return null
+  if (last !== undefined && now - last.at < DERIVE_RETRY_MS) return null
   let pending = inflight.get(githubRepo)
   if (!pending) {
-    pending = deriveVercelPreviewUrl(githubRepo)
+    let reason: DeriveFailure | null = null
+    pending = deriveVercelPreviewUrl(githubRepo, (r) => (reason = r))
       .then((url) => {
         if (url) {
           found.set(githubRepo, { url, at: now })
           failedAt.delete(githubRepo)
         } else {
-          failedAt.set(githubRepo, now)
+          failedAt.set(githubRepo, { at: now, reason })
         }
         return url
       })
@@ -159,7 +160,42 @@ export function classifyStoredPreviewUrl(githubRepo: string, storedUrl: string, 
   const hit = found.get(githubRepo)
   if (hit && now - hit.at < DERIVE_RETRY_MS) return hit.url === storedUrl ? 'vercel' : 'override'
   const last = failedAt.get(githubRepo)
-  if (last !== undefined && now - last < DERIVE_RETRY_MS) return 'override'
+  if (last !== undefined && now - last.at < DERIVE_RETRY_MS) return 'override'
   keepAliveAfterResponse(lookupVercelPreviewUrl(githubRepo, now))
   return isVercelAppHost(storedUrl) ? 'vercel' : 'override'
+}
+
+const DERIVE_FAILURE_TEXT: Record<DeriveFailure, string> = {
+  github_access:
+    "Auto-detecting the site's Vercel address failed: the GitHub App can't read this repo's deployments (it needs Deployments and Commit statuses read access).",
+  no_vercel_deploys: "Auto-detecting the site's Vercel address failed: GitHub has no Vercel production deploys for this repo yet.",
+  unverified: "Auto-detecting the site's Vercel address failed: no Vercel address for this repo serves the Revaltus site.",
+  error: "Auto-detecting the site's Vercel address failed (GitHub lookup error).",
+}
+
+// Why the last Vercel-address lookup for this repo found nothing — only while
+// that miss is still the memoized answer. Null when unknown (cold, timed out,
+// or it succeeded).
+export function describeDeriveFailure(githubRepo: string, now: number = Date.now()): string | null {
+  const last = failedAt.get(githubRepo)
+  if (!last || now - last.at >= DERIVE_RETRY_MS || !last.reason) return null
+  return DERIVE_FAILURE_TEXT[last.reason]
+}
+
+// Appended to a fetch failure when the URL came from site.config siteUrl — the
+// fallback that, before DNS cutover, is the client's OLD site — so the
+// operator learns which URL was tried and how to fix it.
+export function configFallbackHint(githubRepo: string, url: string): string {
+  let host = url
+  try {
+    host = new URL(url).host
+  } catch {
+    // keep the raw value
+  }
+  const derive = describeDeriveFailure(githubRepo)
+  return [
+    `No preview URL is set, so this fetched ${host} from site.config siteUrl, which is usually the client's old site before DNS cutover.`,
+    ...(derive ? [derive] : []),
+    "Set the preview URL to the site's Vercel address in Theme & styling.",
+  ].join(' ')
 }

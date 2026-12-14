@@ -10,7 +10,7 @@ const state: {
   updates: [],
 }
 const readSiteConfigSiteUrl = vi.fn(async () => 'https://old-live.example.com')
-const derive = vi.fn(async (_repo: string): Promise<string | null> => null)
+const derive = vi.fn(async (_repo: string, _onFailure?: (r: string) => void): Promise<string | null> => null)
 
 vi.mock('@/lib/supabase/server', () => ({
   createServerClient: () => ({
@@ -33,9 +33,9 @@ vi.mock('@/lib/github/repo-files', () => ({
 }))
 const afterCbs: (() => Promise<void>)[] = []
 vi.mock('next/server', () => ({ after: (cb: () => Promise<void>) => afterCbs.push(cb) }))
-vi.mock('./vercel-alias', () => ({ deriveVercelPreviewUrl: (repo: string) => derive(repo) }))
+vi.mock('./vercel-alias', () => ({ deriveVercelPreviewUrl: (repo: string, onFailure?: (r: string) => void) => derive(repo, onFailure) }))
 
-import { DERIVE_DEADLINE_MS, DERIVE_RETRY_MS, __resetPreviewUrlCacheForTests, cacheVercelPreviewUrl, classifyStoredPreviewUrl, getPreviewSiteUrl, lookupVercelPreviewUrl, resolvePreviewSiteUrl } from './site-url'
+import { DERIVE_DEADLINE_MS, DERIVE_RETRY_MS, __resetPreviewUrlCacheForTests, cacheVercelPreviewUrl, classifyStoredPreviewUrl, configFallbackHint, describeDeriveFailure, getPreviewSiteUrl, lookupVercelPreviewUrl, resolvePreviewSiteUrl } from './site-url'
 
 const ARGS = { jobId: 'j', githubRepo: 'o/r' }
 
@@ -59,7 +59,7 @@ describe('resolvePreviewSiteUrl — fallback order', () => {
     state.result = { data: { preview_url: null }, error: null }
     derive.mockResolvedValue('https://tru-count-cpa.vercel.app/')
     await expect(resolvePreviewSiteUrl(ARGS)).resolves.toEqual({ url: 'https://tru-count-cpa.vercel.app/', source: 'vercel' })
-    expect(derive).toHaveBeenCalledWith('o/r')
+    expect(derive).toHaveBeenCalledWith('o/r', expect.any(Function))
     expect(readSiteConfigSiteUrl).not.toHaveBeenCalled()
     expect(state.updates).toHaveLength(1)
     expect(state.updates[0].values).toMatchObject({ preview_url: 'https://tru-count-cpa.vercel.app/' })
@@ -236,5 +236,35 @@ describe('classifyStoredPreviewUrl', () => {
     // Now warm: the provisional answer is corrected.
     expect(classifyStoredPreviewUrl('o/r', 'https://acme.vercel.app/', 2000)).toBe('override')
     expect(classifyStoredPreviewUrl('o/r', 'https://acme-cpa.vercel.app/', 2000)).toBe('vercel')
+  })
+})
+
+describe('describeDeriveFailure / configFallbackHint', () => {
+  beforeEach(() => {
+    __resetPreviewUrlCacheForTests()
+    derive.mockReset()
+  })
+
+  it('reports a GitHub access failure while the miss is memoized, then forgets it', async () => {
+    derive.mockImplementation(async (_repo, onFailure) => {
+      onFailure?.('github_access')
+      return null
+    })
+    await lookupVercelPreviewUrl('o/r', 1000)
+    expect(describeDeriveFailure('o/r', 2000)).toMatch(/GitHub App can't read this repo's deployments/)
+    expect(describeDeriveFailure('o/r', 1000 + DERIVE_RETRY_MS)).toBeNull()
+    expect(describeDeriveFailure('other/repo', 2000)).toBeNull()
+  })
+
+  it('is null after a successful lookup', async () => {
+    derive.mockResolvedValue('https://acme.vercel.app/')
+    await lookupVercelPreviewUrl('o/r', 1000)
+    expect(describeDeriveFailure('o/r', 2000)).toBeNull()
+  })
+
+  it('names the fallback host and how to fix it', () => {
+    expect(configFallbackHint('o/r', 'https://tcburgin-c5.flywheelsites.com/')).toBe(
+      "No preview URL is set, so this fetched tcburgin-c5.flywheelsites.com from site.config siteUrl, which is usually the client's old site before DNS cutover. Set the preview URL to the site's Vercel address in Theme & styling."
+    )
   })
 })

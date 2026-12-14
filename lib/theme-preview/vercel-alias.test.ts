@@ -113,7 +113,9 @@ describe('deriveVercelPreviewUrl', () => {
   })
 
   it('reads the latest Production deployment and returns the verified <project>.vercel.app', async () => {
-    expect(await deriveVercelPreviewUrl('hankpantier/TruCount-CPA')).toBe('https://tru-count-cpa.vercel.app/')
+    const onFailure = vi.fn()
+    expect(await deriveVercelPreviewUrl('hankpantier/TruCount-CPA', onFailure)).toBe('https://tru-count-cpa.vercel.app/')
+    expect(onFailure).not.toHaveBeenCalled()
     expect(m.listDeployments).toHaveBeenCalledWith(expect.objectContaining({ owner: 'hankpantier', repo: 'TruCount-CPA', environment: 'Production' }))
     expect(m.listCommitStatusesForRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'e723a50' }))
     expect(m.get).toHaveBeenCalledWith('https://tru-count-cpa.vercel.app/')
@@ -121,12 +123,16 @@ describe('deriveVercelPreviewUrl', () => {
 
   it('returns null when the alias is not a Revaltus site (no marker)', async () => {
     m.get.mockResolvedValue({ ...marked, body: '<html><head></head></html>' })
-    expect(await deriveVercelPreviewUrl('hankpantier/TruCount-CPA')).toBeNull()
+    const onFailure = vi.fn()
+    expect(await deriveVercelPreviewUrl('hankpantier/TruCount-CPA', onFailure)).toBeNull()
+    expect(onFailure).toHaveBeenCalledWith('unverified')
   })
 
   it('returns null with no Production deployments or no Vercel status', async () => {
     m.listDeployments.mockResolvedValue({ data: [] })
-    expect(await deriveVercelPreviewUrl('o/r')).toBeNull()
+    const onFailure = vi.fn()
+    expect(await deriveVercelPreviewUrl('o/r', onFailure)).toBeNull()
+    expect(onFailure).toHaveBeenCalledWith('no_vercel_deploys')
     m.listDeployments.mockResolvedValue({ data: [{ id: 1, sha: 'a', creator: BOT }] })
     m.listCommitStatusesForRef.mockResolvedValue({ data: [{ context: 'ci/build', state: 'success', target_url: 'https://ci.test', creator: BOT }] })
     expect(await deriveVercelPreviewUrl('o/r')).toBeNull()
@@ -160,7 +166,12 @@ describe('deriveVercelPreviewUrl', () => {
   it('never throws (e.g. the App lacks Deployments read access)', async () => {
     m.listDeployments.mockRejectedValue(Object.assign(new Error('Resource not accessible by integration'), { status: 403 }))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await deriveVercelPreviewUrl('o/r')).toBeNull()
+    const onFailure = vi.fn()
+    expect(await deriveVercelPreviewUrl('o/r', onFailure)).toBeNull()
+    expect(onFailure).toHaveBeenCalledWith('github_access')
+    m.listDeployments.mockRejectedValue(new Error('socket hang up'))
+    await deriveVercelPreviewUrl('o/r', onFailure)
+    expect(onFailure).toHaveBeenLastCalledWith('error')
     warn.mockRestore()
   })
 })

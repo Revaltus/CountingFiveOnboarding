@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   failActiveRun: vi.fn(async (..._a: unknown[]) => {}),
   loadRun: vi.fn(),
   after: vi.fn(),
+  loadShell: vi.fn(),
 }))
 
 vi.mock('../_design', () => ({ requireDesignAdmin: (id: string) => m.gate(id) }))
@@ -25,6 +26,7 @@ vi.mock('@/lib/design/run-trigger', () => ({
   failActiveRun: (...a: unknown[]) => m.failActiveRun(...a),
   STEP_CHAIN_ERROR: 'Couldn’t start the next background step — press Retry.',
 }))
+vi.mock('@/lib/design/render/render-shell', () => ({ loadRenderShell: (...a: unknown[]) => m.loadShell(...a) }))
 vi.mock('@/lib/design/run-view', () => ({ loadLatestRunDto: (...a: unknown[]) => m.loadRun(...a) }))
 vi.mock('next/server', async (orig) => ({ ...((await orig()) as object), after: (fn: () => unknown) => m.after(fn) }))
 
@@ -45,9 +47,30 @@ beforeEach(() => {
   m.effective.mockResolvedValue({ draft: DEFAULT_CAPABILITIES, effective: DEFAULT_CAPABILITIES })
   m.createRun.mockResolvedValue(makeRunRow())
   m.loadRun.mockResolvedValue(null)
+  m.loadShell.mockResolvedValue({ ok: true, shell: { origin: 'https://acme.vercel.app/', shellHtml: '' }, path: '/' })
 })
 
 describe('POST /design/runs', () => {
+  it('checks the judged page on the preview site before creating the run', async () => {
+    expect((await post({ pagePath: '/services' })).status).toBe(202)
+    expect(m.loadShell).toHaveBeenCalledWith({ jobId: 'job-1', githubRepo: 'o/r' }, '/services')
+  })
+
+  it('422s (no run, no model spend) when the preview site cannot be used', async () => {
+    m.loadShell.mockResolvedValue({ ok: false, reason: 'The live site returned HTTP 404. No preview URL is set…', retryable: false })
+    const res = await post({})
+    expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({ error: "Can't start the run: The live site returned HTTP 404. No preview URL is set…", code: 'preview_unreachable' })
+    expect(m.createRun).not.toHaveBeenCalled()
+    expect(m.after).not.toHaveBeenCalled()
+  })
+
+  it('still starts on a transient (retryable) live-site failure', async () => {
+    m.loadShell.mockResolvedValue({ ok: false, reason: 'The live site returned HTTP 508.', retryable: true })
+    expect((await post({})).status).toBe(202)
+    expect(m.createRun).toHaveBeenCalled()
+  })
+
   it('passes the gate response through for non-admins', async () => {
     m.gate.mockResolvedValue(NextResponse.json({ error: 'Forbidden' }, { status: 403 }))
     expect((await post({})).status).toBe(403)
