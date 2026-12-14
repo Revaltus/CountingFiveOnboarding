@@ -1802,6 +1802,7 @@ export type Database = {
           external_links: Json
           id: string
           industry: string
+          keep_source_date: boolean
           rationale: string | null
           reverse_links: Json
           score: number | null
@@ -1811,6 +1812,8 @@ export type Database = {
           slug: string | null
           social_path: string | null
           social_status: string
+          source_mode: string | null
+          source_url: string | null
           status: string
           target_keyword: string | null
           title: string
@@ -1830,6 +1833,7 @@ export type Database = {
           external_links?: Json
           id?: string
           industry?: string
+          keep_source_date?: boolean
           rationale?: string | null
           reverse_links?: Json
           score?: number | null
@@ -1839,6 +1843,8 @@ export type Database = {
           slug?: string | null
           social_path?: string | null
           social_status?: string
+          source_mode?: string | null
+          source_url?: string | null
           status?: string
           target_keyword?: string | null
           title: string
@@ -1858,6 +1864,7 @@ export type Database = {
           external_links?: Json
           id?: string
           industry?: string
+          keep_source_date?: boolean
           rationale?: string | null
           reverse_links?: Json
           score?: number | null
@@ -1867,6 +1874,8 @@ export type Database = {
           slug?: string | null
           social_path?: string | null
           social_status?: string
+          source_mode?: string | null
+          source_url?: string | null
           status?: string
           target_keyword?: string | null
           title?: string

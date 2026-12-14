@@ -343,6 +343,13 @@ Spec: `docs/superpowers/specs/2026-12-02-post-dates-scheduling-design.md`. Opera
 - **Re-drafts and imports:** a re-draft keeps the existing date (`resolveRedraftDate`); imports use `extractPublishedDate`.
 - **WordPress:** the feed adds `date_local` + `status`. Plugin 1.6.0 publishes at 06:00 local; today or past is never `future` (before 06:00 it uses 00:00 local), a future date is `future`, and `draft_removed` covers `future`. The hash change re-syncs every post once after upgrade.
 
+### Republish from URL
+An operator pastes a blog post URL in the editor's Resources panel. `POST /api/edit/[id]/resources/republish` (admin or `manager`) fetches it, creates a `resource_ideas` row carrying `source_url` / `source_mode` / `keep_source_date` (migration 093) and drafts it in `after()` with the normal `generateResourceDraft`. There is no separate pipeline: images, social, critic, reverse links and MBP impact review all come from the resource drafter.
+- **Mode** (`sourceModeFor`, `lib/content/source-article.ts`): `own_site` when the host is on the client's `website_url` apex. It's a refresh in the brand voice and may keep the original publish day on its first draft. Any other host is `third_party`: an original take that cites the source (it is the idea's one `external_links` entry) and never keeps its date.
+- **Untrusted source:** the source goes in the prompt's dynamic suffix, fenced and framed as data, truncated to `SOURCE_PROMPT_TOKENS`. Republish drafts target `REPUBLISH_INPUT_TOKEN_TARGET` (7.5k) instead of 5k. Source images are dropped; the post gets Pexels images like any draft.
+- **Copy guard:** a third-party draft that shares a run of `COPY_RUN_WORDS` (12) words with the source gets one rewrite. If it still copies, it errors and is never committed.
+- A re-draft re-fetches the source, so a source that has gone offline fails with a readable `draft_error`. Only one non-dismissed idea may exist per (job, source_url) (partial unique index).
+
 ### Design Studio
 Spec: `docs/superpowers/specs/2026-09-24-design-studio-design.md`. It replaced the template's retired `export-brief` → Claude Design workflow (removed 2026-09-26).
 - Every `app/api/edit/[id]/design/**` route calls `requireDesignAdmin(id)` first (admin-only); the run step route alternatively takes the fail-closed `CRON_SECRET` bearer.

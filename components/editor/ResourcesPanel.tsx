@@ -35,6 +35,17 @@ export type ResourceIdea = {
   social_status: 'idle' | 'running' | 'complete' | 'error'
   reverse_links: ReverseLink[]
   content_type: ContentType
+  // "Republish from URL": the article this idea is written from.
+  source_url: string | null
+  source_mode: 'own_site' | 'third_party' | null
+}
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
 }
 
 // Render a markdown link as plain text ([anchor](url) → anchor) so the
@@ -90,6 +101,9 @@ export default function ResourcesPanel({
   const [loading, setLoading] = useState(true)
   const [brainstorming, setBrainstorming] = useState(false)
   const [seed, setSeed] = useState('')
+  const [republishUrl, setRepublishUrl] = useState('')
+  const [keepSourceDate, setKeepSourceDate] = useState(false)
+  const [republishing, setRepublishing] = useState(false)
   // Content type the operator is brainstorming/drafting — governs both the open
   // "Brainstorm ideas" run and a seeded "Extrapolate" run; stored on each idea.
   const [contentType, setContentType] = useState<ContentType>('blog')
@@ -371,6 +385,35 @@ export default function ResourcesPanel({
     }
   }
 
+  const republish = async () => {
+    const url = republishUrl.trim()
+    if (!url || republishing) return
+    setError(null)
+    setRepublishing(true)
+    try {
+      const res = await fetch(`/api/edit/${sessionId}/resources/republish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, keepDate: keepSourceDate, contentType }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { ideaId?: string; error?: string }
+      if (!res.ok || !data.ideaId) throw new Error(data.error ?? `Republish failed: ${res.status}`)
+      const ideaId = data.ideaId
+      setRepublishUrl('')
+      setKeepSourceDate(false)
+      await refresh()
+      // The background draft may not have claimed the idea yet; show it running
+      // so polling starts and picks up the real status.
+      setIdeas((prev) =>
+        prev.map((i) => (i.id === ideaId && i.draft_status === 'idle' ? { ...i, draft_status: 'running' as const } : i))
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Republish failed')
+    } finally {
+      setRepublishing(false)
+    }
+  }
+
   // Re-run the gated action with the admin's override after a brand conflict.
   const proceedOffBrand = async () => {
     if (!brandConflict) return
@@ -471,6 +514,48 @@ export default function ResourcesPanel({
         </button>
       </form>
 
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void republish()
+        }}
+        className="mb-5"
+      >
+        <div className="flex items-center gap-2">
+          <input
+            type="url"
+            value={republishUrl}
+            onChange={(e) => setRepublishUrl(e.target.value)}
+            maxLength={2000}
+            disabled={republishing}
+            aria-label="Article URL to republish"
+            placeholder="Or republish an existing post — paste its URL"
+            className="flex-1 rounded-pill border border-border-default bg-surface-card px-3.5 py-1.5 text-xs font-body text-text-secondary placeholder:text-text-muted focus:outline-none focus:border-brand-cyan disabled:opacity-50"
+          />
+          <button
+            type="submit"
+            disabled={republishing || !republishUrl.trim()}
+            className="rounded-pill border border-brand-navy px-3.5 py-1.5 text-xs font-heading font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:border-border-default disabled:text-text-muted transition-colors"
+          >
+            {republishing ? 'Reading…' : 'Republish'}
+          </button>
+        </div>
+        <label className="mt-1.5 ml-3.5 flex items-center gap-1.5 text-[11px] font-body text-text-muted">
+          <input
+            type="checkbox"
+            checked={keepSourceDate}
+            onChange={(e) => setKeepSourceDate(e.target.checked)}
+            disabled={republishing}
+            className="accent-brand-cyan"
+          />
+          Keep the original publish date (the firm&apos;s own posts only)
+        </label>
+        <p className="mt-1 ml-3.5 text-[11px] font-body text-text-muted">
+          The firm&apos;s own posts are refreshed in its voice. Another site&apos;s article becomes an
+          original post on the same topic that cites it.
+        </p>
+      </form>
+
       {error && (
         <div className="mb-4 rounded border border-error/30 bg-error/5 px-3 py-2 text-xs font-body text-error">
           {error}
@@ -568,6 +653,17 @@ export default function ResourcesPanel({
                       {label} {idea.score_breakdown[key]}
                     </span>
                   ) : null
+                )}
+                {idea.source_url && (
+                  <a
+                    href={idea.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={idea.source_url}
+                    className="rounded-full bg-info/10 px-2 py-0.5 text-[10px] font-heading font-semibold text-info hover:underline"
+                  >
+                    {idea.source_mode === 'own_site' ? 'Refresh of' : 'Original take on'} {hostLabel(idea.source_url)}
+                  </a>
                 )}
                 {idea.target_keyword && (
                   <span className="rounded-full bg-brand-cyan/10 px-2 py-0.5 text-[10px] font-body text-brand-navy">
