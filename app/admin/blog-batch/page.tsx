@@ -29,11 +29,13 @@ export default async function BlogBatchListPage() {
     content_type: string | null
     industry: string | null
     created_at: string
+    approved_article_id: string | null
+    approved_version: number | null
   }> = []
   if (accessibleBatchIds === null || accessibleBatchIds.length > 0) {
     let query = supabase
       .from('blog_batches')
-      .select('id, title, target_keyword, status, content_type, industry, created_at')
+      .select('id, title, target_keyword, status, content_type, industry, created_at, approved_article_id, approved_version')
       .order('created_at', { ascending: false })
       .limit(50)
     if (accessibleBatchIds !== null) query = query.in('id', accessibleBatchIds)
@@ -69,6 +71,8 @@ export default async function BlogBatchListPage() {
       createdAt: b.created_at,
       clientsTotal: c?.total ?? 0,
       clientsComplete: c?.complete ?? 0,
+      approvedArticleId: b.approved_article_id,
+      approvedVersion: b.approved_version,
     }
   })
 

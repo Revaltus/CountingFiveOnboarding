@@ -25,6 +25,7 @@ import { checkChatSpendLimit } from '@/lib/ai/chat-spend-limit'
 import { splitFile, serializeFile } from '@/lib/editor/frontmatter'
 import { validateFrontmatterYaml } from '@/lib/editor/frontmatter-yaml'
 import { validatePostDateEdit } from '@/lib/editor/post-date-guard'
+import { approvedLockNote, recordLockOverrides } from '@/lib/approved-content/lock-override'
 import { setFaqBlock, type FaqItem } from '@/lib/editor/structured-fields'
 import { splitTrailers, setFaqAccordionBody } from '@/lib/editor/page-body'
 import { setSectionLayoutByHeading } from '@/lib/editor/section-layout'
@@ -158,8 +159,11 @@ export async function POST(
       expectedSha: workingSha,
       ...commitAuthor,
     })
+    const prevContent = workingContent
     workingContent = full
     workingSha = res.blobSha
+    // A post written from Approved content: log any locked fact this edit changed.
+    await recordLockOverrides({ sessionId, path: path!, prevContent, nextContent: full, actor: user.id })
   }
 
   const { data: session } = await supabase
@@ -239,7 +243,8 @@ When such a durable rule or fact surfaces (and isn't already in the profile), FI
   // edit, so keeping it out of the marked prefix lets follow-up turns re-read
   // tools + instructions + firm context from cache.
   const verbatimNote = verbatimGuardNote(schema, contentPathToUrl(path), view().visible)
-  const systemFile = `${verbatimNote ? `${verbatimNote}\n\n` : ''}THE FILE BEING EDITED (${path}) — as it was at the START of this request. Every successful tool call in this run changes it; the tool results are authoritative for what changed since, so never rebuild content (e.g. a set_faq list) that re-adds text an earlier tool removed. (A generated SEO/structured-data appendix at the end of the file is hidden from you and preserved automatically.)
+  const lockNote = await approvedLockNote(workingContent)
+  const systemFile = `${verbatimNote ? `${verbatimNote}\n\n` : ''}${lockNote ? `${lockNote}\n\n` : ''}THE FILE BEING EDITED (${path}) — as it was at the START of this request. Every successful tool call in this run changes it; the tool results are authoritative for what changed since, so never rebuild content (e.g. a set_faq list) that re-adds text an earlier tool removed. (A generated SEO/structured-data appendix at the end of the file is hidden from you and preserved automatically.)
 """
 ${view().visible}
 """`

@@ -8,7 +8,7 @@ import type { UpdateUserRequest } from '@/types/users'
 
 export const runtime = 'nodejs'
 
-const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner']
+const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner', 'content_reviewer']
 
 function isRole(v: unknown): v is Role {
   return v === 'admin' || v === 'member'

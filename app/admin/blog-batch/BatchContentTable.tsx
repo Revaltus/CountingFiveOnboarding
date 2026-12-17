@@ -22,6 +22,9 @@ export interface BatchContentRow {
   createdAt: string
   clientsTotal: number
   clientsComplete: number
+  // Set when the batch sends an Approved content article version.
+  approvedArticleId: string | null
+  approvedVersion: number | null
 }
 
 type SortKey = 'title' | 'clients' | 'created' | 'status'
@@ -281,6 +284,14 @@ export default function BatchContentTable({
                 >
                   <td className="px-4 py-3 max-w-md">
                     <div className="font-body text-text-primary font-semibold truncate">{b.title}</div>
+                    {b.approvedArticleId && (
+                      <Link
+                        href={`/admin/approved-content/${b.approvedArticleId}`}
+                        className="inline-block mt-0.5 rounded-badge bg-brand-cyan/10 px-2 py-0.5 font-heading text-[10.5px] font-semibold uppercase tracking-[0.04em] text-brand-cyan-dark hover:underline"
+                      >
+                        Approved content v{b.approvedVersion}
+                      </Link>
+                    )}
                     {b.targetKeyword && (
                       <div className="text-text-muted text-xs mt-0.5 truncate">{b.targetKeyword}</div>
                     )}

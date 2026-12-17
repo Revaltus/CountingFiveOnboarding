@@ -5,7 +5,7 @@ import { contentReadySessionIds } from '@/lib/admin/content-ready'
 import type { UserSummary } from '@/types/users'
 import type { Capability } from '@/lib/auth/access'
 
-const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner']
+const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner', 'content_reviewer']
 
 export interface SessionOption {
   id: string

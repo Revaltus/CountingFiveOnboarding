@@ -39,6 +39,8 @@ export function buildPostMarkdown(args: {
   heroImage: string | null
   // Blog category ids (content/categories.json). Omitted/empty → no line.
   categories?: string[]
+  // Approved content: the library article + version this copy was written from.
+  approved?: { articleId: string; version: number }
 }): string {
   const { fm } = args
   const lines = [
@@ -60,6 +62,9 @@ export function buildPostMarkdown(args: {
     `canonical_url: ${args.canonicalUrl}`,
     `schema_markup: ${escapeFrontmatterValue(fm.schema_markup)}`,
     `answer_block: ${escapeFrontmatterValue(fm.answer_block)}`,
+    ...(args.approved
+      ? [`approved_article_id: ${args.approved.articleId}`, `approved_version: ${args.approved.version}`]
+      : []),
     '---',
     '',
   ]

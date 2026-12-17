@@ -62,6 +62,9 @@ import {
 import type { NavJson } from '@/types/nav-json'
 import type { SessionSchema } from '@/types/session-schema'
 import type { PaletteData } from '@/types/palette'
+import { checkAdaptation, lockRetryNotes, mbpNumberSet, type AdaptationCheckReport } from '@/lib/approved-content/adaptation-check'
+import { buildApprovedSourceBlock, linksInMarkdown, withProtectedSpans, type ApprovedSource } from '@/lib/approved-content/prompt'
+import { loadApprovedSource } from '@/lib/approved-content/store'
 import type { ExternalLink } from './link-checker'
 import { arr } from './schema-coerce'
 
@@ -123,6 +126,10 @@ export const REPUBLISH_INPUT_TOKEN_TARGET = 7500
 
 export type DraftSource = { mode: SourceMode; article: SourceArticle }
 
+// An approved-library article carries its whole body (locked facts can sit
+// anywhere in it, so it is never truncated).
+export const APPROVED_INPUT_TOKEN_TARGET = 10000
+
 const SOURCE_MODE_RULES: Record<SourceMode, string> = {
   own_site: `This is the firm's OWN earlier post, being refreshed for its new site. Rewrite it as an updated post: keep its core argument and the facts and examples that are still accurate, rewrite it fully in the brand voice above, and align any services, positioning or locations with the firm context. Where a figure, threshold, deadline or tax year may be out of date and you are not certain of the current value, drop the specific number rather than guess. Apply the format rules. Do not link to the source URL.`,
   third_party: `This article was published by ANOTHER organization. Use it as research only and write an ORIGINAL post on the same topic from this firm's perspective, for its clients, in the brand voice above. Do NOT copy or closely paraphrase its sentences, and do not mirror its structure or headings; never reuse a run of more than 8 consecutive words from it. Add the firm's own angle and practical guidance. Where you rely on a specific fact, figure or finding from it, cite the source URL (it is an approved external source). Never present the other organization's research, data or opinions as the firm's own.`,
@@ -177,6 +184,8 @@ async function generateDraftContent(args: {
   flaggedPhrases?: string[]
   // "Republish from URL": the source article this post is written from.
   source?: DraftSource
+  // Approved content: the expert article (and its locks) this post adapts.
+  approved?: ApprovedSource
   // Absolute deadline (epoch ms) for model work; every call is clipped to it.
   deadlineAt: number
 }): Promise<DraftResult | null> {
@@ -256,7 +265,7 @@ ${args.internalTargets
     const about = t.about ? ` — about: ${t.about}` : ''
     return `- ${t.url} — "${t.title}"${kw}${about}`
   })
-  .join('\n') || '- (none yet)'}${args.source ? `\n\n${buildSourceBlock(args.source)}` : ''}${retryNote}`
+  .join('\n') || '- (none yet)'}${args.source ? `\n\n${buildSourceBlock(args.source)}` : ''}${args.approved ? `\n\n${buildApprovedSourceBlock(args.approved)}` : ''}${retryNote}`
 
   // One generation attempt: call the model, record usage, and parse the JSON
   // answer via extractJson (tolerates fences/prose, throws on truncation).
@@ -289,10 +298,10 @@ ${args.internalTargets
       `[resource-draft] idea="${idea.title}" input=${usage?.inputTokens ?? '?'} output=${usage?.outputTokens ?? '?'} cacheRead=${cache.cacheReadInputTokens} cacheWrite=${cache.cacheCreationInputTokens} finish=${finishReason} elapsedMs=${Date.now() - callStartedAt}`
     )
     checkTokenBudget(
-      args.source ? 'resource-republish' : 'resource-draft',
+      args.approved ? 'resource-approved' : args.source ? 'resource-republish' : 'resource-draft',
       idea.title,
       usage?.inputTokens,
-      args.source ? REPUBLISH_INPUT_TOKEN_TARGET : DRAFT_INPUT_TOKEN_TARGET
+      args.approved ? APPROVED_INPUT_TOKEN_TARGET : args.source ? REPUBLISH_INPUT_TOKEN_TARGET : DRAFT_INPUT_TOKEN_TARGET
     )
     await recordTokenUsage({
       task: 'content',
@@ -585,7 +594,7 @@ export async function generateResourceDraft(
 
   const { data: idea } = await supabase
     .from('resource_ideas')
-    .select('id, content_job_id, session_id, title, angle, target_keyword, secondary_keywords, rationale, external_links, status, draft_notes, content_type, slug, draft_path, source_url, source_mode, keep_source_date')
+    .select('id, content_job_id, session_id, title, angle, target_keyword, secondary_keywords, rationale, external_links, status, draft_notes, content_type, slug, draft_path, source_url, source_mode, keep_source_date, approved_article_id, approved_version, approved_attribution')
     .eq('id', ideaId)
     .single()
   if (!idea) return { status: 'error', error: 'Idea not found' }
@@ -630,7 +639,7 @@ export async function generateResourceDraft(
     if (!canStartDraftStep(modelDeadline, MIN_DRAFT_CALL_MS)) {
       throw new Error('Not enough time left in this run to draft the article — it will be retried')
     }
-    const externalLinks = arr(idea.external_links as ExternalLink[] | null)
+    let externalLinks = arr(idea.external_links as ExternalLink[] | null)
     const secondaryKeywords = arr(idea.secondary_keywords as string[] | null)
 
     // Case-study data gate (backstop; the draft API route gates first for instant
@@ -651,6 +660,16 @@ export async function generateResourceDraft(
       idea.source_url && (idea.source_mode === 'own_site' || idea.source_mode === 'third_party')
         ? { mode: idea.source_mode, article: await fetchSourceArticle(idea.source_url) }
         : undefined
+    const approved: ApprovedSource | undefined =
+      idea.approved_article_id && idea.approved_version
+        ? await loadApprovedSource(supabase, idea.approved_article_id, idea.approved_version, idea.approved_attribution)
+        : undefined
+    if (approved) {
+      const known = new Set(externalLinks.map((l) => l.url))
+      externalLinks = [...externalLinks, ...linksInMarkdown(approved.body).filter((u) => !known.has(u)).map((url) => ({ url }))]
+    }
+    // Every locked text (facts and passages) is shielded from the cleanup passes.
+    const lockedPassages = approved?.locks.map((l) => l.exactText) ?? []
 
     await ensureDraftBranch(job.github_repo)
     // Self-heal: drop a stale static sitemap a prior package left behind so the
@@ -685,6 +704,7 @@ export async function generateResourceDraft(
       contentJobId: idea.content_job_id,
       sessionId: idea.session_id,
       source,
+      approved,
       deadlineAt: modelDeadline,
     })
     if (!result) throw new Error('Draft generation returned unparseable output')
@@ -715,6 +735,7 @@ export async function generateResourceDraft(
         sessionId: idea.session_id,
         flaggedPhrases: validation.flagged,
         source,
+        approved,
         deadlineAt: modelDeadline,
       })
       if (retry) result = { ...retry, body: stripGeneratorNotesFromBody(retry.body).body }
@@ -738,6 +759,7 @@ export async function generateResourceDraft(
           sessionId: idea.session_id,
           flaggedPhrases: copied.map((c) => `copied verbatim from the source, rewrite in your own words: "${c}"`),
           source,
+          approved,
           deadlineAt: modelDeadline,
         })
         if (retry) {
@@ -753,8 +775,71 @@ export async function generateResourceDraft(
       }
     }
 
-    result.body = stripUnapprovedExternalLinks(result.body, externalLinks)
-    result.body = humanizeDashes(result.body)
+    // Approved content: every locked fact and passage must survive. One rewrite
+    // listing what was broken; a copy that still breaks a lock is never committed.
+    let approvedReport: AdaptationCheckReport | null = null
+    if (approved) {
+      const mbpNumbers = mbpNumberSet(schema)
+      const check = (body: string) =>
+        checkAdaptation({ sourceBody: approved.body, locks: approved.locks, output: body, mbpNumbers })
+      approvedReport = check(result.body)
+      if (!approvedReport.passed && canStartDraftStep(modelDeadline, MIN_ANTI_SLOP_REGEN_MS)) {
+        console.warn(`[resource-draft] "${idea.title}" broke ${approvedReport.missingLocks.length} lock(s) — retrying`)
+        const retry = await generateDraftContent({
+          idea,
+          contentType,
+          notes: idea.draft_notes,
+          secondaryKeywords,
+          externalLinks,
+          internalTargets: targets,
+          schema,
+          contentJobId: idea.content_job_id,
+          sessionId: idea.session_id,
+          // Keep the earlier anti-slop notes so the rewrite doesn't bring
+          // back a phrase that pass removed.
+          flaggedPhrases: [...lockRetryNotes(approvedReport), ...(validation.passed ? [] : validation.flagged)],
+          approved,
+          deadlineAt: modelDeadline,
+        })
+        if (retry) {
+          const body = stripGeneratorNotesFromBody(retry.body).body
+          const second = check(body)
+          const avoid = [...noGoPhrases, ...clientAvoidPhrases(schema)]
+          const slopOk = validateContent(body, avoid).flagged.length <= validateContent(result.body, avoid).flagged.length
+          if (slopOk && (second.passed || second.missingLocks.length < approvedReport.missingLocks.length)) {
+            result = { ...retry, body }
+            approvedReport = second
+          }
+        }
+      }
+      if (!approvedReport.passed) {
+        await supabase
+          .from('resource_ideas')
+          .update({ approved_check: asJson(approvedReport), updated_at: new Date().toISOString() })
+          .eq('id', ideaId)
+        throw new Error(
+          `The client copy changed ${approvedReport.missingLocks.length} locked fact(s) from the approved article (${approvedReport.missingLocks
+            .slice(0, 3)
+            .map((l) => `"${l.exactText}"`)
+            .join(', ')}), so it was not saved. Retry to draft it again.`
+        )
+      }
+    }
+
+    result.body = withProtectedSpans(result.body, lockedPassages, (b) =>
+      humanizeDashes(stripUnapprovedExternalLinks(b, externalLinks))
+    )
+    if (approved && approvedReport) {
+      approvedReport = checkAdaptation({
+        sourceBody: approved.body,
+        locks: approved.locks,
+        output: result.body,
+        mbpNumbers: mbpNumberSet(schema),
+      })
+      if (!approvedReport.passed) {
+        throw new Error('Cleaning up the client copy removed a locked fact, so it was not saved. Retry to draft it again.')
+      }
+    }
     warnUnknownInternalLinks(result.body, slug, targets, postSlugs)
 
     // Strip AI dash-tells from the visible frontmatter prose too (the body is
@@ -891,6 +976,19 @@ export async function generateResourceDraft(
       deadlineAt: modelDeadline,
     })
 
+    // Final gate on the exact body being committed (images inserted, notes cut).
+    if (approved) {
+      const final = checkAdaptation({
+        sourceBody: approved.body,
+        locks: approved.locks,
+        output: stripGeneratorNotesFromBody(postBody).body,
+        mbpNumbers: mbpNumberSet(schema),
+      })
+      if (!final.passed) {
+        throw new Error('Placing images in the client copy broke a locked passage, so it was not saved. Retry to draft it again.')
+      }
+    }
+
     const postMarkdown = buildPostMarkdown({
       fm,
       body: postBody,
@@ -901,6 +999,7 @@ export async function generateResourceDraft(
       canonicalUrl,
       heroImage,
       categories,
+      approved: approved ? { articleId: approved.articleId, version: approved.version } : undefined,
     })
     entries.push({ path: `content/posts/${slug}.md`, content: postMarkdown })
 
@@ -964,6 +1063,7 @@ export async function generateResourceDraft(
         // Clear any prior run's audit so a re-draft starts from a clean slate;
         // the reverse-link pass below repopulates it for the current slug.
         reverse_links: asJson([]),
+        approved_check: approvedReport ? asJson(approvedReport) : null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', ideaId)
@@ -1012,6 +1112,10 @@ export async function generateResourceDraft(
             angle: idea.angle,
             rationale: idea.rationale,
             ...(source ? { sourceUrl: source.article.url, sourceHeadings: source.article.headings } : {}),
+            // Expert-approved facts are sourced, not invented: tell the critic.
+            ...(approved
+              ? { approvedArticle: approved.title, approvedFacts: approved.locks.map((l) => l.exactText) }
+              : {}),
           }),
           targetKeyword: fm.target_keyword || idea.target_keyword || '',
           competitorRefs: [],

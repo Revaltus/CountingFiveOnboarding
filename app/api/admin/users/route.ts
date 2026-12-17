@@ -15,7 +15,7 @@ import type {
 export const runtime = 'nodejs'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner']
+const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner', 'content_reviewer']
 
 // manager, editor, and owner are tiers of the same content role — a member holds
 // at most one. All three grant client assignment (owner to exactly one site).

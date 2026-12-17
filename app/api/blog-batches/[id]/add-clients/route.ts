@@ -2,9 +2,8 @@ import { after, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getCurrentUser, getAccessibleSessionIds, hasCapability } from '@/lib/auth/access'
 import { runBlogBatch } from '@/lib/content/blog-batch-runner'
-import { resolveEligibility, insertBatchTargets } from '@/lib/content/blog-batch-targets'
+import { BATCH_IDEA_COLUMNS, batchIdeaFieldsFromRow, resolveEligibility, insertBatchTargets } from '@/lib/content/blog-batch-targets'
 import { asContentType, CONTENT_TYPES } from '@/lib/content/content-types'
-import { asIndustry } from '@/lib/content/industries'
 import type { ExternalLink } from '@/lib/content/link-checker'
 import { UUID_RE } from '@/lib/validation/uuid'
 
@@ -61,10 +60,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const { data: batch } = await supabase
     .from('blog_batches')
-    .select('id, title, angle, target_keyword, secondary_keywords, rationale, content_type, industry')
+    .select(`id, ${BATCH_IDEA_COLUMNS}`)
     .eq('id', id)
     .single()
   if (!batch) return NextResponse.json({ error: 'Batch not found' }, { status: 404 })
+  if (batch.approved_article_id) {
+    const { data: article } = await supabase.from('approved_articles').select('status').eq('id', batch.approved_article_id).maybeSingle()
+    if (!article || article.status === 'retired') {
+      return NextResponse.json({ error: 'This batch sends an Approved content article that was retired' }, { status: 409 })
+    }
+  }
 
   // Drop clients already in this batch (respects the (batch_id, session_id) unique index).
   const { data: existing } = await supabase
@@ -106,22 +111,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
   }
 
-  const secondaryKeywords = Array.isArray(batch.secondary_keywords)
-    ? (batch.secondary_keywords as unknown[]).filter((k): k is string => typeof k === 'string')
-    : []
-
   const { error: targetsError } = await insertBatchTargets(
     supabase,
     id,
-    {
-      title: batch.title,
-      angle: batch.angle,
-      targetKeyword: batch.target_keyword,
-      secondaryKeywords,
-      rationale: batch.rationale,
-      contentType: asContentType(batch.content_type),
-      industry: asIndustry(batch.industry),
-    },
+    batchIdeaFieldsFromRow(batch),
     verifiedLinks,
     eligible,
     ineligible

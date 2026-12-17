@@ -6,6 +6,7 @@ import { safePath, CONTENT_MD_RE, ADMIN_BLOCKED_CONFIG } from '../_path'
 import { reviewContentEdit } from '@/lib/content/content-edit-review'
 import { validateFrontmatterYaml } from '@/lib/editor/frontmatter-yaml'
 import { validatePostDateEdit } from '@/lib/editor/post-date-guard'
+import { recordLockOverrides } from '@/lib/approved-content/lock-override'
 import { readDraftTemplateVersion } from '@/lib/design/capabilities-read'
 import { normalizeRedirectSources, pageUrlsFromPaths, validateRedirectsCsv } from '@/lib/editor/redirects'
 import { readBlogPath } from '@/lib/editor/relocate'
@@ -66,6 +67,7 @@ export async function PATCH(
       { status: 403 }
     )
   }
+  let prevPostContent: string | null = null
   if (path.endsWith('.md')) {
     // Same guard the AI editor applies at commit time: invalid YAML frontmatter
     // hard-fails the site's `next build`, so refuse it before it reaches draft.
@@ -84,6 +86,7 @@ export async function PATCH(
           readDraftTemplateVersion(ctx.githubRepo),
         ])
         prevContent = prev?.content ?? null
+        prevPostContent = prevContent
         templateVersion = version
       } catch (err) {
         return internalError('edit:files', err, 'Could not check the post date.')
@@ -130,9 +133,19 @@ export async function PATCH(
       }
     )
     reviewContentEdit(ctx.sessionId, path, contents)
+    // A post written from Approved content: log any locked fact this edit
+    // changed to the article's change log (the edit itself is allowed).
+    const lockOverrides = await recordLockOverrides({
+      sessionId: ctx.sessionId,
+      path,
+      prevContent: prevPostContent,
+      nextContent: contents,
+      actor: ctx.user.id,
+    })
     // Echo the stored text when the server normalized it, so the editor shows
     // what was committed.
-    return NextResponse.json(contents !== submitted ? { ...result, contents } : result)
+    const base = contents !== submitted ? { ...result, contents } : result
+    return NextResponse.json(lockOverrides ? { ...base, lockOverrides } : base)
   } catch (err) {
     if (err instanceof StaleShaError) {
       return NextResponse.json(
