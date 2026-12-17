@@ -235,7 +235,7 @@ function AddUserDialogPanel({ onClose, sessions, name, setName, email, setEmail,
             <div className="space-y-1">
               <label className="text-sm font-semibold text-text-secondary font-body">Capabilities</label>
               <div className="flex flex-col gap-2">
-                {([['manager', 'Manager — view, edit & publish content for assigned clients'], ['editor', 'Editor — proof, edit & stage content for assigned clients, but cannot publish'], ['owner', 'Site Owner — the client for one site: edit & publish their own single site, nothing else'], ['auditor', 'Auditor — run & manage their own site audits']] as const).map(([cap, desc]) => (
+                {([['manager', 'Manager — view, edit & publish content for assigned clients'], ['editor', 'Editor — proof, edit & stage content for assigned clients, but cannot publish'], ['owner', 'Site Owner — the client for one site: edit & publish their own single site, nothing else'], ['auditor', 'Auditor — run & manage their own site audits'], ['content_reviewer', 'Content reviewer — review & approve Approved content articles (never their own)']] as const).map(([cap, desc]) => (
                   <label
                     key={cap}
                     className="flex items-start gap-2 cursor-pointer rounded-card border border-border-default px-3 py-2 hover:bg-surface-subtle"

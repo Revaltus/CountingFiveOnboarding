@@ -65,6 +65,198 @@ export type Database = {
         }
         Relationships: []
       }
+      approved_article_events: {
+        Row: {
+          action: string
+          actor: string | null
+          article_id: string
+          created_at: string
+          detail: Json
+          id: string
+          session_id: string | null
+          version: number | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          article_id: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          session_id?: string | null
+          version?: number | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          article_id?: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          session_id?: string | null
+          version?: number | null
+        }
+        Relationships: []
+      }
+      approved_article_locks: {
+        Row: {
+          article_id: string
+          confirmed_by: string | null
+          context_anchor: string | null
+          created_at: string
+          exact_text: string
+          id: string
+          kind: string
+          lock_type: string
+          normalized_value: string | null
+          state: string
+          version: number
+        }
+        Insert: {
+          article_id: string
+          confirmed_by?: string | null
+          context_anchor?: string | null
+          created_at?: string
+          exact_text: string
+          id?: string
+          kind: string
+          lock_type: string
+          normalized_value?: string | null
+          state?: string
+          version: number
+        }
+        Update: {
+          article_id?: string
+          confirmed_by?: string | null
+          context_anchor?: string | null
+          created_at?: string
+          exact_text?: string
+          id?: string
+          kind?: string
+          lock_type?: string
+          normalized_value?: string | null
+          state?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      approved_article_tags: {
+        Row: {
+          article_id: string
+          created_at: string
+          id: string
+          kind: string
+          value: string
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          value: string
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      approved_article_versions: {
+        Row: {
+          article_id: string
+          author_name: string | null
+          body_md: string
+          created_at: string
+          created_by: string | null
+          id: string
+          summary: string | null
+          title: string
+          version: number
+        }
+        Insert: {
+          article_id: string
+          author_name?: string | null
+          body_md: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          summary?: string | null
+          title: string
+          version: number
+        }
+        Update: {
+          article_id?: string
+          author_name?: string | null
+          body_md?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          summary?: string | null
+          title?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      approved_articles: {
+        Row: {
+          approved_version: number | null
+          author_name: string | null
+          content_type: string
+          created_at: string
+          created_by: string | null
+          current_version: number
+          facts_as_of: string | null
+          id: string
+          leak_matches: Json
+          review_by: string | null
+          source: string
+          source_ref: Json | null
+          status: string
+          summary: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          approved_version?: number | null
+          author_name?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          current_version?: number
+          facts_as_of?: string | null
+          id?: string
+          leak_matches?: Json
+          review_by?: string | null
+          source: string
+          source_ref?: Json | null
+          status?: string
+          summary?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approved_version?: number | null
+          author_name?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          current_version?: number
+          facts_as_of?: string | null
+          id?: string
+          leak_matches?: Json
+          review_by?: string | null
+          source?: string
+          source_ref?: Json | null
+          status?: string
+          summary?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       assets: {
         Row: {
           asset_category: string | null
@@ -372,6 +564,9 @@ export type Database = {
       blog_batches: {
         Row: {
           angle: string | null
+          approved_attribution: boolean
+          approved_article_id: string | null
+          approved_version: number | null
           content_type: string
           created_at: string
           created_by: string | null
@@ -387,6 +582,9 @@ export type Database = {
         }
         Insert: {
           angle?: string | null
+          approved_attribution?: boolean
+          approved_article_id?: string | null
+          approved_version?: number | null
           content_type?: string
           created_at?: string
           created_by?: string | null
@@ -402,6 +600,9 @@ export type Database = {
         }
         Update: {
           angle?: string | null
+          approved_attribution?: boolean
+          approved_article_id?: string | null
+          approved_version?: number | null
           content_type?: string
           created_at?: string
           created_by?: string | null
@@ -1790,6 +1991,10 @@ export type Database = {
       resource_ideas: {
         Row: {
           angle: string | null
+          approved_attribution: boolean
+          approved_article_id: string | null
+          approved_check: Json | null
+          approved_version: number | null
           content_job_id: string
           content_type: string
           created_at: string
@@ -1821,6 +2026,10 @@ export type Database = {
         }
         Insert: {
           angle?: string | null
+          approved_attribution?: boolean
+          approved_article_id?: string | null
+          approved_check?: Json | null
+          approved_version?: number | null
           content_job_id: string
           content_type?: string
           created_at?: string
@@ -1852,6 +2061,10 @@ export type Database = {
         }
         Update: {
           angle?: string | null
+          approved_attribution?: boolean
+          approved_article_id?: string | null
+          approved_check?: Json | null
+          approved_version?: number | null
           content_job_id?: string
           content_type?: string
           created_at?: string
@@ -2495,7 +2708,24 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      approved_article_targets: {
+        Row: {
+          approved_check: Json | null
+          article_id: string | null
+          batch_id: string | null
+          content_job_id: string | null
+          created_at: string | null
+          draft_error: string | null
+          draft_status: string | null
+          resource_idea_id: string | null
+          session_id: string | null
+          slug: string | null
+          target_status: string | null
+          updated_at: string | null
+          version: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       qa_apply_page_update: {

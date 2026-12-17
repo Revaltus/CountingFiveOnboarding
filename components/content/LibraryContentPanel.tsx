@@ -13,6 +13,14 @@ type Batch = {
 
 type IndustryOption = { value: string; label: string }
 
+type ApprovedItem = {
+  id: string
+  title: string
+  version: number
+  tags: Array<{ kind: string; value: string }>
+  needsReview: boolean
+}
+
 // Shown at outline proofing (Phase 4). Asks the operator whether to include any
 // previously-produced bulk/library content in this new site. Selections are
 // recorded now; each is re-drafted uniquely against this client's MBP at
@@ -29,6 +37,8 @@ export default function LibraryContentPanel({
   const [error, setError] = useState<string | null>(null)
   const [batches, setBatches] = useState<Batch[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [approved, setApproved] = useState<ApprovedItem[]>([])
+  const [selectedApproved, setSelectedApproved] = useState<Set<string>>(new Set())
   const [industries, setIndustries] = useState<IndustryOption[]>([])
   const [filter, setFilter] = useState<string>('') // '' until first load resolves the inferred default
   const [saving, setSaving] = useState(false)
@@ -49,11 +59,12 @@ export default function LibraryContentPanel({
         setFilter(data.industry ?? data.inferredIndustry ?? 'all')
         // Pre-check anything already saved for this job; an existing selection
         // means the operator has already made (and recorded) a choice.
+        setApproved(data.approved ?? [])
+        const preselectedApproved: string[] = data.selectedApprovedIds ?? []
         const preselected: string[] = data.selectedBatchIds ?? []
-        if (preselected.length) {
-          setSelected((prev) => new Set([...prev, ...preselected]))
-          setAcknowledged(true)
-        }
+        if (preselectedApproved.length) setSelectedApproved((prev) => new Set([...prev, ...preselectedApproved]))
+        if (preselected.length) setSelected((prev) => new Set([...prev, ...preselected]))
+        if (preselected.length || preselectedApproved.length) setAcknowledged(true)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load library content')
       } finally {
@@ -91,6 +102,16 @@ export default function LibraryContentPanel({
     setAcknowledged(false)
   }
 
+  const toggleApproved = (id: string) => {
+    setSelectedApproved((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setAcknowledged(false)
+  }
+
   const selectAllVisible = () => {
     setSelected((prev) => new Set([...prev, ...batches.map((b) => b.id)]))
     setAcknowledged(false)
@@ -112,7 +133,9 @@ export default function LibraryContentPanel({
       const res = await fetch(`/api/content-jobs/${contentJobId}/library`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ batchIds: [...selected] }),
+        // Selected batches pinned to an approved article are re-sent as article
+        // ids, so the server keeps (or creates) their pinned batch.
+        body: JSON.stringify({ batchIds: [...selected], approvedArticleIds: [...selectedApproved] }),
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
@@ -126,7 +149,7 @@ export default function LibraryContentPanel({
     }
   }
 
-  const selectedCount = selected.size
+  const selectedCount = selected.size + selectedApproved.size
 
   return (
     <div className="bg-surface-card border border-border-default rounded-xl p-4 space-y-3">
@@ -152,6 +175,37 @@ export default function LibraryContentPanel({
           </select>
         )}
       </div>
+
+      {!loading && approved.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-heading font-semibold uppercase tracking-wide text-text-muted">Approved content</p>
+          <div className="border border-border-default rounded-card max-h-48 overflow-y-auto divide-y divide-border-default">
+            {approved.map((a) => (
+              <label key={a.id} className="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-surface-subtle">
+                <input
+                  type="checkbox"
+                  checked={selectedApproved.has(a.id)}
+                  onChange={() => toggleApproved(a.id)}
+                  className="mt-0.5 accent-brand-cyan"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-body text-text-primary truncate">{a.title}</span>
+                  {a.tags.length > 0 && (
+                    <span className="block text-xs text-text-muted truncate">{a.tags.map((t) => t.value).join(' · ')}</span>
+                  )}
+                </span>
+                <span className="ml-auto shrink-0 flex items-center gap-1.5">
+                  {a.needsReview && (
+                    <span className="text-[10px] uppercase tracking-wide text-warning font-heading">Needs review</span>
+                  )}
+                  <span className="text-[10px] uppercase tracking-wide text-text-muted font-heading">v{a.version}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs font-heading font-semibold uppercase tracking-wide text-text-muted pt-2">Earlier batch content</p>
+        </div>
+      )}
 
       {loading ? (
         <p className="text-sm text-text-muted font-body py-2">Loading library…</p>

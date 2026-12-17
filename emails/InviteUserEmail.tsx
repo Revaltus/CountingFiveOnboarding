@@ -16,6 +16,7 @@ const CAPABILITY_LABELS: Record<Capability, string> = {
   editor: 'editor',
   owner: 'site owner',
   auditor: 'auditor',
+  content_reviewer: 'content reviewer',
 }
 
 export function roleLabel(role: Role, capabilities: Capability[]): string {

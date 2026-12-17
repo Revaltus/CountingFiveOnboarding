@@ -73,7 +73,7 @@ export default async function ContentHubPage() {
     <main className="p-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-heading font-bold text-brand-navy">Content Generation</h1>
+          <h1 className="text-2xl font-heading font-bold text-brand-navy">Clients</h1>
           <p className="text-text-secondary font-body text-sm mt-1">
             {sessions?.length ?? 0} approved session{sessions?.length !== 1 ? 's' : ''}
           </p>
@@ -85,6 +85,14 @@ export default async function ContentHubPage() {
               className="rounded-pill bg-brand-cyan text-text-inverse font-heading font-semibold text-xs px-3.5 py-1.5 shadow-cyan-base transition-all hover:bg-brand-cyan-dark hover:-translate-y-px hover:shadow-cyan-glow"
             >
               Batch Content
+            </Link>
+          )}
+          {canOnboard && (
+            <Link
+              href="/admin/content/promote"
+              className="rounded-pill border border-brand-cyan text-brand-cyan-dark font-heading font-semibold text-xs px-3.5 py-1.5 transition-all hover:bg-brand-cyan/10"
+            >
+              Promote posts to Approved content
             </Link>
           )}
           <Link

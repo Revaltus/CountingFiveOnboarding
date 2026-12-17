@@ -14,8 +14,9 @@ import StatusPill from '@/components/admin/StatusPill'
 type SectionRequires = Capability | Capability[] | 'admin'
 const ALL_SECTIONS: Array<CommandSection & { requires: SectionRequires }> = [
   { label: 'Onboarding', href: '/admin/dashboard', keywords: 'clients sessions onboarding calls', requires: 'manager' },
-  { label: 'Content', href: '/admin/content', keywords: 'content generation pages website', requires: ['manager', 'editor'] },
+  { label: 'Clients', href: '/admin/content', keywords: 'clients content generation pages website', requires: ['manager', 'editor'] },
   { label: 'Batch Content', href: '/admin/blog-batch', keywords: 'batch blog resources', requires: 'manager' },
+  { label: 'Approved content', href: '/admin/approved-content', keywords: 'approved content library expert articles thought leadership review', requires: ['manager', 'content_reviewer'] },
   { label: 'Audits', href: '/admin/audits', keywords: 'audits site audit seo score', requires: 'auditor' },
   { label: 'Token Usage', href: '/admin/token-usage', keywords: 'tokens ai spend billing cost', requires: 'admin' },
   { label: 'No-go phrases', href: '/admin/no-go-phrases', keywords: 'no-go banned phrases words forbidden content policy shoebox', requires: 'admin' },

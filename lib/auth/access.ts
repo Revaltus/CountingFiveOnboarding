@@ -17,11 +17,13 @@ export type Role = 'admin' | 'member'
 //             role is exclusive (a member holding it holds nothing else) and its
 //             lockdown lives in the UI + user-management routes, not here.
 //   auditor — own-audit access (scoped by audit_runs.created_by)
+//   content_reviewer — may approve Approved Content versions (never their own);
+//             combines with any capability except owner
 // manager, editor, and owner are tiers of the same content role: a member holds
 // at most one of them (enforced by the user-management routes).
-export type Capability = 'manager' | 'auditor' | 'editor' | 'owner'
+export type Capability = 'manager' | 'auditor' | 'editor' | 'owner' | 'content_reviewer'
 
-const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner']
+const ALL_CAPABILITIES: Capability[] = ['manager', 'auditor', 'editor', 'owner', 'content_reviewer']
 
 // Capabilities that grant site-scoped content access (the draft editor + all
 // session-scoped content routes). manager and owner can also publish; editor cannot.
@@ -223,6 +225,27 @@ export async function requireAuditorCapability(): Promise<{ user: CurrentUser } 
   if (!hasCapability(user, 'auditor')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
+  return { user }
+}
+
+// Approved Content: reading the library and approving versions. Admins pass;
+// otherwise the user must be a manager (who imports, edits and sends) or hold
+// content_reviewer (who reviews and approves).
+export async function requireLibraryAccess(): Promise<{ user: CurrentUser } | NextResponse> {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!hasCapability(user, 'manager') && !hasCapability(user, 'content_reviewer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+  return { user }
+}
+
+// Approved Content: importing, promoting, editing, locking and sending. Managers
+// (and admins); a reviewer-only member can read and approve but not change.
+export async function requireLibraryEditor(): Promise<{ user: CurrentUser } | NextResponse> {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!hasCapability(user, 'manager')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   return { user }
 }
 

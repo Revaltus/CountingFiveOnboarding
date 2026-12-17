@@ -13,9 +13,7 @@ const LIBRARY_MIN_VIABLE_MS = RESOURCE_DRAFT_MIN_VIABLE_MS
 // `error` for a human "Retry failed" (which resets the counter) instead of being
 // re-drafted by the cron/chain every 5 minutes forever, burning tokens.
 export const MAX_LIBRARY_ATTEMPTS = 3
-import { resolveEligibility, insertBatchTargets } from './blog-batch-targets'
-import { asContentType } from './content-types'
-import { asIndustry } from './industries'
+import { BATCH_IDEA_COLUMNS, batchIdeaFieldsFromRow, resolveEligibility, insertBatchTargets } from './blog-batch-targets'
 import type { ExternalLink } from './link-checker'
 
 type ServerClient = ReturnType<typeof createServerClient>
@@ -226,14 +224,11 @@ async function ensureIdeaForSelection(
 
   const { data: batch } = await supabase
     .from('blog_batches')
-    .select('title, angle, target_keyword, secondary_keywords, rationale, content_type, industry')
+    .select(BATCH_IDEA_COLUMNS)
     .eq('id', batchId)
     .single()
   if (!batch) return null
 
-  const secondaryKeywords = Array.isArray(batch.secondary_keywords)
-    ? (batch.secondary_keywords as unknown[]).filter((k): k is string => typeof k === 'string')
-    : []
   const verifiedLinks = await siblingLinks(supabase, batchId)
 
   // insertBatchTargets already builds the session→idea-id map when it inserts the
@@ -241,15 +236,7 @@ async function ensureIdeaForSelection(
   const { error, ideaBySession } = await insertBatchTargets(
     supabase,
     batchId,
-    {
-      title: batch.title,
-      angle: batch.angle,
-      targetKeyword: batch.target_keyword,
-      secondaryKeywords,
-      rationale: batch.rationale,
-      contentType: asContentType(batch.content_type),
-      industry: asIndustry(batch.industry),
-    },
+    batchIdeaFieldsFromRow(batch),
     verifiedLinks,
     [{ sessionId, contentJobId }],
     []

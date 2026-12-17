@@ -35,8 +35,9 @@ const GROUPS: NavGroup[] = [
   {
     label: 'Operations',
     items: [
-      { href: '/admin/content', label: 'Content', d: 'M8 6h10M8 12h10M8 18h7M4 6h.01M4 12h.01M4 18h.01', requires: ['manager', 'editor'] },
+      { href: '/admin/content', label: 'Clients', d: 'M8 6h10M8 12h10M8 18h7M4 6h.01M4 12h.01M4 18h.01', requires: ['manager', 'editor'] },
       { href: '/admin/blog-batch', label: 'Batch content', d: 'M4 4h16v4H4zM4 12h10M4 16h10M16 12l4 4-4 4', requires: 'manager' },
+      { href: '/admin/approved-content', label: 'Approved content', d: 'M9 12l2 2 4-4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z', requires: ['manager', 'content_reviewer'] },
       { href: '/admin/audits', label: 'Audits', d: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35', requires: 'auditor' },
     ],
   },

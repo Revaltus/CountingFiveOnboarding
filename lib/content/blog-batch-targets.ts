@@ -1,8 +1,8 @@
 import type { createServerClient } from '@/lib/supabase/server'
 import { asJson } from '@/lib/supabase/json-typed'
 import type { ExternalLink } from '@/lib/content/link-checker'
-import { hasCaseStudyData, type ContentType } from '@/lib/content/content-types'
-import type { Industry } from '@/lib/content/industries'
+import { asContentType, hasCaseStudyData, type ContentType } from '@/lib/content/content-types'
+import { asIndustry, type Industry } from '@/lib/content/industries'
 import { activeNiches } from '@/lib/content/active-niches'
 import { objArr } from '@/lib/content/schema-coerce'
 import type { SessionSchema } from '@/types/session-schema'
@@ -18,6 +18,41 @@ export interface BatchIdeaFields {
   rationale: string | null
   contentType: ContentType
   industry: Industry
+  // Approved content: the library article version every client copy adapts.
+  approved?: { articleId: string; version: number; attribution: boolean } | null
+}
+
+// Columns to read from blog_batches to rebuild its idea (add-clients, library).
+export const BATCH_IDEA_COLUMNS =
+  'title, angle, target_keyword, secondary_keywords, rationale, content_type, industry, approved_article_id, approved_version, approved_attribution' as const
+
+export function batchIdeaFieldsFromRow(batch: {
+  title: string
+  angle: string | null
+  target_keyword: string | null
+  secondary_keywords: unknown
+  rationale: string | null
+  content_type: string
+  industry: string
+  approved_article_id: string | null
+  approved_version: number | null
+  approved_attribution: boolean
+}): BatchIdeaFields {
+  return {
+    title: batch.title,
+    angle: batch.angle,
+    targetKeyword: batch.target_keyword,
+    secondaryKeywords: Array.isArray(batch.secondary_keywords)
+      ? (batch.secondary_keywords as unknown[]).filter((k): k is string => typeof k === 'string')
+      : [],
+    rationale: batch.rationale,
+    contentType: asContentType(batch.content_type),
+    industry: asIndustry(batch.industry),
+    approved:
+      batch.approved_article_id && batch.approved_version
+        ? { articleId: batch.approved_article_id, version: batch.approved_version, attribution: batch.approved_attribution }
+        : null,
+  }
 }
 
 export interface BatchClient {
@@ -182,6 +217,9 @@ export async function insertBatchTargets(
             draft_status: 'idle',
             content_type: idea.contentType,
             industry: idea.industry,
+            approved_article_id: idea.approved?.articleId ?? null,
+            approved_version: idea.approved?.version ?? null,
+            approved_attribution: idea.approved?.attribution ?? false,
           }
         })
       )

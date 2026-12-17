@@ -138,7 +138,7 @@ export default function UserRow({
                   key={cap}
                   className="inline-flex items-center rounded-badge px-2.5 py-1 font-heading text-[10.5px] font-semibold uppercase tracking-[0.04em] bg-brand-cyan/10 text-brand-cyan-dark"
                 >
-                  {cap}
+                  {cap.replace('_', ' ')}
                 </span>
               ))}
             </span>

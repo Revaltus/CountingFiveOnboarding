@@ -45,7 +45,7 @@ export async function POST(
       role: isAdmin ? 'admin' : 'member',
       capabilities: isAdmin
         ? []
-        : (['manager', 'auditor', 'editor', 'owner'] as const).filter(c => Array.isArray(target.capabilities) && target.capabilities.includes(c)),
+        : (['manager', 'auditor', 'editor', 'owner', 'content_reviewer'] as const).filter(c => Array.isArray(target.capabilities) && target.capabilities.includes(c)),
       inviteUrl,
     })
   } catch (err) {
