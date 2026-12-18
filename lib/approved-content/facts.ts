@@ -82,3 +82,54 @@ export function excerptAt(text: string, index: number, radius = 60): string {
   const end = Math.min(text.length, index + radius)
   return `${start > 0 ? '…' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '…' : ''}`
 }
+
+function foldChar(c: string): string {
+  if (c === '‘' || c === '’') return "'"
+  if (c === '“' || c === '”') return '"'
+  if (c === '–' || c === '—') return '-'
+  if (c === ' ') return ' '
+  const lower = c.toLowerCase()
+  return lower.length === 1 ? lower : c
+}
+
+// Normalized text plus, for each normalized char, its index in the original.
+// Markdown emphasis/code marks and backslash escapes are dropped, quotes and
+// dashes folded, case lowered and whitespace runs collapsed.
+function foldWithMap(text: string): { folded: string; map: number[] } {
+  let folded = ''
+  const map: number[] = []
+  let prevSpace = false
+  for (let i = 0; i < text.length; i++) {
+    const raw = text[i]
+    if (raw === '*' || raw === '_' || raw === '`') continue
+    if (raw === '\\' && i + 1 < text.length && /[^\w\s]/.test(text[i + 1])) continue
+    let c = foldChar(raw)
+    if (/\s/.test(c)) {
+      if (prevSpace) continue
+      c = ' '
+      prevSpace = true
+    } else {
+      prevSpace = false
+    }
+    folded += c
+    map.push(i)
+  }
+  return { folded, map }
+}
+
+// Find a quote of the body the way a model writes it: without the markdown
+// marks (**bold**, 1\. escapes), with straight quotes or other spacing.
+// Returns the body's own text for that span, so a lock stores what the
+// article really says, or null when it isn't in the body.
+export function locateSpan(body: string, quote: string): string | null {
+  const q = quote.trim()
+  if (!q) return null
+  if (body.includes(q)) return q
+  const { folded: fb, map } = foldWithMap(body)
+  const fq = foldWithMap(q).folded.trim()
+  if (fq.length < 2) return null
+  const at = fb.indexOf(fq)
+  if (at < 0) return null
+  const span = body.slice(map[at], map[at + fq.length - 1] + 1).trim()
+  return span || null
+}

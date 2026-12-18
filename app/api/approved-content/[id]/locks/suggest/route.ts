@@ -7,7 +7,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { isUuid } from '@/lib/validation/uuid'
 
 export const runtime = 'nodejs'
-export const maxDuration = 120
+export const maxDuration = 180
 
 // POST — ask the AI for lock candidates on the current version. Returns them
 // for the author to tick; nothing is saved until the locks PUT.
