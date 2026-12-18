@@ -9,6 +9,16 @@ export interface ImportArticleRequest {
   reviewBy?: string | null
 }
 
+export interface SuggestDetailsRequest {
+  title: string
+  body: string
+}
+
+export interface SuggestDetailsResponse {
+  title: string
+  summary: string
+}
+
 export interface SaveVersionRequest {
   baseVersion?: number
   title?: string
