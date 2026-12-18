@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { ImportArticleRequest } from '@/lib/approved-content/api-types'
+import type {
+  ImportArticleRequest,
+  SuggestDetailsRequest,
+  SuggestDetailsResponse,
+} from '@/lib/approved-content/api-types'
 
 type Mode = 'paste' | 'docx'
 
@@ -39,13 +43,13 @@ function tabClass(active: boolean): string {
   }`
 }
 
-export default function ImportForm() {
+export default function ImportForm({ defaultFactsAsOf }: { defaultFactsAsOf: string }) {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>('paste')
   const [title, setTitle] = useState('')
   const [authorName, setAuthorName] = useState('')
   const [summary, setSummary] = useState('')
-  const [factsAsOf, setFactsAsOf] = useState('')
+  const [factsAsOf, setFactsAsOf] = useState(defaultFactsAsOf)
   const [reviewBy, setReviewBy] = useState('')
   const [body, setBody] = useState('')
 
@@ -54,9 +58,42 @@ export default function ImportForm() {
   const [docxWarnings, setDocxWarnings] = useState<string[]>([])
   const [docxLoaded, setDocxLoaded] = useState<string | null>(null)
 
+  const [suggesting, setSuggesting] = useState(false)
+  const [suggestNote, setSuggestNote] = useState<string | null>(null)
+
   const [saving, setSaving] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+
+  // Ask the AI for a summary (and a title when there is none). Only fills
+  // fields that are still empty unless `overwrite`, so it never replaces what
+  // the operator typed.
+  async function suggest(input: SuggestDetailsRequest, overwrite: boolean) {
+    if (input.body.trim().length < MIN_BODY) {
+      setSuggestNote('Add the article text first.')
+      return
+    }
+    setSuggestNote(null)
+    setSuggesting(true)
+    try {
+      const res = await fetch('/api/approved-content/suggest-details', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!res.ok) {
+        setSuggestNote(await errorText(res, 'Could not suggest a summary. Write one or try again.'))
+        return
+      }
+      const data = (await res.json()) as SuggestDetailsResponse
+      if (data.title) setTitle((prev) => (prev.trim() ? prev : data.title))
+      if (data.summary) setSummary((prev) => (overwrite || !prev.trim() ? data.summary : prev))
+    } catch {
+      setSuggestNote('Could not suggest a summary. Write one or try again.')
+    } finally {
+      setSuggesting(false)
+    }
+  }
 
   useEffect(() => {
     if (!saving) return
@@ -78,10 +115,13 @@ export default function ImportForm() {
         return
       }
       const data = (await res.json()) as DocxResponse
-      if (data.title && !title.trim()) setTitle(data.title)
+      const docTitle = title.trim() || data.title?.trim() || ''
+      if (docTitle) setTitle(docTitle)
       setBody(data.body)
       setDocxWarnings(Array.isArray(data.warnings) ? data.warnings : [])
       setDocxLoaded(file.name)
+      // Fill the summary (and the title, when the document had none) right away.
+      void suggest({ title: docTitle, body: data.body }, false)
     } catch {
       setError('Could not upload the file. Check your connection and try again.')
     } finally {
@@ -147,7 +187,7 @@ export default function ImportForm() {
           <div className="rounded-card border border-dashed border-border-strong p-4 space-y-3">
             <p className="font-body text-sm text-text-secondary">
               Choose a Word document (.docx, under 10 MB). Its text is converted to markdown and placed in the article
-              body below for you to check. A leading heading becomes the title. The file itself is not kept.
+              body below for you to check. A leading heading (or bold first line) becomes the title, and the AI suggests a summary. The file itself is not kept.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <input
@@ -233,18 +273,29 @@ export default function ImportForm() {
         </div>
 
         <div>
-          <label htmlFor="ac-summary" className={LABEL}>
-            Summary <span className="font-normal text-text-muted">(optional)</span>
-          </label>
+          <div className="flex items-center justify-between gap-3 mb-1">
+            <label htmlFor="ac-summary" className={`${LABEL} mb-0`}>
+              Summary <span className="font-normal text-text-muted">(optional)</span>
+            </label>
+            <button
+              type="button"
+              className="font-heading text-xs font-semibold text-brand-cyan-dark hover:underline disabled:text-text-muted disabled:no-underline"
+              onClick={() => void suggest({ title, body }, true)}
+              disabled={busy || suggesting || bodyChars < MIN_BODY}
+            >
+              {suggesting ? 'Suggesting…' : summary.trim() ? 'Suggest again' : 'Suggest with AI'}
+            </button>
+          </div>
           <textarea
             id="ac-summary"
             className={`${INPUT} min-h-[64px]`}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             maxLength={600}
-            placeholder="One or two sentences on what the article covers"
+            placeholder={suggesting ? 'Writing a summary…' : 'One or two sentences on what the article covers'}
             disabled={saving}
           />
+          {suggestNote && <p className="mt-1 font-body text-xs text-warning-strong">{suggestNote}</p>}
         </div>
 
         <div>
@@ -283,7 +334,7 @@ export default function ImportForm() {
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          disabled={busy || !title.trim() || bodyChars < MIN_BODY}
+          disabled={busy || suggesting || !title.trim() || bodyChars < MIN_BODY}
           className="rounded-pill bg-brand-cyan text-text-inverse font-heading font-semibold text-sm px-5 py-2 shadow-cyan-base transition-all hover:-translate-y-px hover:bg-brand-cyan-dark hover:shadow-cyan-glow disabled:bg-border-strong disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
         >
           {saving ? 'Importing…' : 'Import as draft'}

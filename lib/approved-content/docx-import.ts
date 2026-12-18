@@ -39,18 +39,40 @@ export async function docxToMarkdown(buffer: Buffer): Promise<ConvertedDocx> {
     filter: 'table',
     replacement: (_content, node) => `\n\n${tableToMarkdown(node as HTMLTableElement)}\n\n`,
   })
-  let md = td.turndown(html).replace(/\n{3,}/g, '\n\n').trim()
-
-  // A leading H1 is the title, not body (posts carry the title in front matter).
-  let title: string | null = null
-  const h1 = /^#\s+(.+)\n+/.exec(md)
-  if (h1) {
-    title = h1[1].trim()
-    md = md.slice(h1[0].length).trim()
-  }
+  const md = td.turndown(html).replace(/\n{3,}/g, '\n\n').trim()
+  const { title, body } = splitTitle(promoteBoldHeadings(md))
   return {
     title,
-    body: md,
+    body,
     warnings: messages.filter((m) => m.type === 'warning').map((m) => m.message).slice(0, 10),
   }
+}
+
+// Word authors often style headings as bold paragraphs instead of Heading
+// styles, so mammoth emits `**Heading**` lines. A short paragraph that is bold
+// from start to end (and not a sentence) becomes a `##` heading; a numbered
+// one becomes `###`.
+const BOLD_LINE = /^\*\*([^*\n]{1,150})\*\*$/
+export function promoteBoldHeadings(md: string): string {
+  return md
+    .split('\n\n')
+    .map((para) => {
+      const m = BOLD_LINE.exec(para.trim())
+      if (!m) return para
+      const text = m[1].trim()
+      if (!text || /[.!?]$/.test(text)) return para
+      // "1. Permitted Purpose" under "The Four-Part Test" is a sub-heading.
+      return /^\d+\\?\.\s/.test(text) ? `### ${text}` : `## ${text}`
+    })
+    .join('\n\n')
+}
+
+// A leading H1 or H2 (a promoted bold first line is H2) is the
+// title, not body: posts carry the title in front matter.
+export function splitTitle(md: string): { title: string | null; body: string } {
+  const m = /^#{1,2}\s+(.+)(?:\n+|$)/.exec(md)
+  if (!m) return { title: null, body: md }
+  const title = m[1].replace(/\*\*/g, '').trim()
+  if (!title) return { title: null, body: md }
+  return { title, body: md.slice(m[0].length).trim() }
 }

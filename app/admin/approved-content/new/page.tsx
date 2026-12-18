@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requirePageAccess } from '@/lib/auth/page-guards'
+import { todayInSiteTz } from '@/lib/content/post-dates'
 import ImportForm from './ImportForm'
 
 // Importing is a manager action (admins included); reviewers only read and approve.
@@ -15,7 +16,8 @@ export default async function ImportArticlePage() {
         Paste an expert-written article or upload a Word document. It is saved as a draft (version 1). The AI then
         suggests facts to lock, which you confirm on the next screen before sending it for review.
       </p>
-      <ImportForm />
+      {/* "Facts as of" defaults to today (site timezone, like post dates). */}
+      <ImportForm defaultFactsAsOf={todayInSiteTz()} />
     </main>
   )
 }

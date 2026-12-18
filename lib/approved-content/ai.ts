@@ -1,11 +1,18 @@
 import { generateMbpJson } from '@/lib/mbp/generate-json'
-import { BACKGROUND_MEDIUM_PROVIDER_OPTIONS, PUBLISHED_CONTENT_MODEL } from '@/lib/content/generation-tuning'
+import {
+  BACKGROUND_MEDIUM_PROVIDER_OPTIONS,
+  FAST_MODEL,
+  FAST_PROVIDER_OPTIONS,
+  PUBLISHED_CONTENT_MODEL,
+} from '@/lib/content/generation-tuning'
 import { normalizeLockValue } from './facts'
 import { anchorFor } from './lock-carry'
 import { isLockKind, type ArticleLock, type LockKind } from './types'
 
 const SUGGEST_TIMEOUT_MS = 90_000
 const NEUTRALIZE_TIMEOUT_MS = 150_000
+const DETAILS_TIMEOUT_MS = 30_000
+const DETAILS_BODY_CHARS = 12_000
 
 const SECTION_KINDS: LockKind[] = ['table', 'legal', 'quote']
 
@@ -106,5 +113,45 @@ ${input.body}`
     12_000,
     { task: 'content', stage: 'library', sessionId: ctx.sessionId, createdBy: ctx.createdBy },
     { model: PUBLISHED_CONTENT_MODEL, providerOptions: BACKGROUND_MEDIUM_PROVIDER_OPTIONS, timeoutMs: NEUTRALIZE_TIMEOUT_MS },
+  )
+}
+
+export interface SuggestedDetails {
+  title: string
+  summary: string
+}
+
+// Title + summary suggestions for the import form. The operator sees and edits
+// both before importing, so this is a fast-tier helper. Returns null on any
+// failure; the form just leaves the fields for the operator to fill.
+export async function suggestDetails(
+  input: { title: string; body: string },
+  ctx: { createdBy: string | null },
+): Promise<SuggestedDetails | null> {
+  const prompt = `This is an expert-written article for accounting firms' websites.
+Suggest a title (only if none is given) and a summary of one or two plain sentences (under 300 characters) saying what the article covers and who it helps. Use only what the article says: no new facts, numbers or claims, no firm names, no marketing language.
+
+Return JSON: {"title":"…","summary":"…"}
+
+GIVEN TITLE: ${input.title.trim() || '(none)'}
+
+ARTICLE:
+${input.body.slice(0, DETAILS_BODY_CHARS)}`
+
+  return generateMbpJson<SuggestedDetails>(
+    prompt,
+    (p) => {
+      if (!p || typeof p !== 'object') return null
+      const o = p as Partial<SuggestedDetails>
+      const summary = typeof o.summary === 'string' ? o.summary.trim() : ''
+      if (!summary) return null
+      return {
+        title: typeof o.title === 'string' ? o.title.replace(/^#+\s*/, '').trim().slice(0, 300) : '',
+        summary: summary.slice(0, 600),
+      }
+    },
+    400,
+    { task: 'content', stage: 'library', createdBy: ctx.createdBy },
+    { model: FAST_MODEL, providerOptions: FAST_PROVIDER_OPTIONS, timeoutMs: DETAILS_TIMEOUT_MS },
   )
 }
